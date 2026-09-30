@@ -735,6 +735,16 @@ const epochOf=x=>((x&&x.cfg&&x.cfg.epoch)||0);
 /* L'epoca è una marcatura logica: diviso TSCALE torna il millisecondo reale. */
 const epocaViva=e=>e>0&&(Date.now()-Math.floor(e/TSCALE))<EPOCAGRACE;
 function bumpEpoch(){ S.cfg.epoch=nowT(); touchCfg('epoch'); touchAll(); }
+/* Una versione ufficiale deve lasciare la lapide sulle righe che toglie. L'epoca
+   comanda solo per EPOCAGRACE: una postazione rimasta scollegata più a lungo
+   (permesso del browser perso, rete caduta) rientra con la fusione normale, e
+   senza lapide le righe tolte dal ripristino tornerebbero su tutti i PC.
+   Una riga modificata DOPO la lapide torna comunque: è lavoro vero (vedi mergeInto). */
+function lapidiPer(ids){
+  ensureT(); const vive=new Set(S.rows.map(r=>r.id)), n=nowT();
+  ids.forEach(id=>{ if(!id||vive.has(id))return;
+    const t=S.T.rows[id]=S.T.rows[id]||{}; t._del=n });
+}
 
 function mergeInto(A,B){
   if(!B||typeof B!=='object')return;
@@ -899,19 +909,44 @@ function idb(mode,fn){
 }
 /** Guarda cosa c'è già nella cartella PRIMA di scriverci qualsiasi cosa. */
 async function peekFolder(){
-  let altre=0, righe=0, mio=false;
+  let altre=0, righe=0, mio=false, illeggibili=0;
   for await(const [name,h] of dir.entries()){
     if(!/^plancia_.+\.json$/i.test(name)||isConflict(name))continue;
     if(name===myFile()){ mio=true; continue }
+    /* Un file che non riesco a leggere (SharePoint non l'ha ancora scaricato, è a metà
+       o bloccato) NON è un file assente: contarlo come assente fa credere la cartella
+       vuota, e il fondatore sovrascriverebbe il lavoro altrui. */
     try{ const p=JSON.parse(await (await h.getFile()).text());
-      altre++; righe=Math.max(righe,(p.rows||[]).length); }catch(e){}
+      altre++; righe=Math.max(righe,(p.rows||[]).length); }catch(e){ illeggibili++ }
   }
-  return {altre,righe,mio};
+  return {altre,righe,mio,illeggibili};
+}
+/* Questa postazione ha già lavorato sulla cartella condivisa? Il registro delle
+   letture copre anche i PC aggiornati da una versione che non annotava la pubblicazione. */
+const PUBKEY='planciaPubblicato';
+function giaCondivisa(){
+  let v=null; try{ v=localStorage.getItem(PUBKEY) }catch(e){}
+  if(v) return !!dir&&v===dir.name;               // solo la stessa cartella: un'altra va chiesta
+  return Object.keys(mySeen||{}).length>0;
+}
+/** Copia scaricata nei Download prima di scartare qualunque dato locale. */
+function copiaLocaleDiSicurezza(){
+  try{ download(`copia-locale_${DEV.id}_${stamp()}.json`,JSON.stringify(S,null,2),'application/json') }catch(e){}
 }
 /** Decide se questa postazione porta i propri dati o adotta quelli già presenti.
  *  Vale sia al primo collegamento sia alla riapertura del file. */
 function decidiAdozione(q){
   if(q.mio){ ensureT(); return true }              // riconnessione: stato e marcature restano
+  /* Il mio file non si vede ma ho già lavorato su questa cartella: SharePoint non l'ha
+     ancora riportato, o è stato tolto da una ricostruzione. Fondo normalmente: le
+     lapidi di un eventuale ripristino tolgono le righe superate, e il lavoro fatto
+     offline non va buttato per un file che magari c'è ancora. */
+  if(giaCondivisa()){ ensureT(); return true }
+  if(q.illeggibili>0){
+    alert(`Nella cartella ci sono ${q.illeggibili} file di altre postazioni che al momento non si riescono a leggere `+
+      `(SharePoint potrebbe non averli ancora scaricati).\n\nNon collego per ora, così non si sovrascrive niente. Riprova fra un minuto.`);
+    return false;
+  }
   if(q.altre>0){
     /* Cartella già avviata e io non ci ho mai scritto: adotto, non impongo.
        Marcature azzerate = non posso vincere su nessun campo altrui. */
@@ -920,6 +955,7 @@ function decidiAdozione(q){
       `Questa postazione ha ${S.rows.length} righe locali non ancora condivise.\n\n`+
       `OK  = scarico la plancia condivisa e scarto i dati locali (consigliato)\n`+
       `Annulla = non collego niente, così puoi prima fare un Backup JSON`)) return false;
+    if(S.rows.length) copiaLocaleDiSicurezza();
     const tieni={theme:S.cfg.theme,colw:S.cfg.colw};
     S=defaults(); S.cfg.theme=tieni.theme; S.cfg.colw=tieni.colw; ensureT();
     return true;
@@ -938,11 +974,15 @@ async function folderRebuild(){
     'Fai prima un Backup JSON. Procedere?'))return;
   let tolti=0;
   try{
-    const da=[];
-    for await(const [name] of dir.entries())
-      if(/^plancia_.+\.json$/i.test(name)&&name!==myFile())da.push(name);
+    const da=[], altrui=[];
+    for await(const [name,h] of dir.entries())
+      if(/^plancia_.+\.json$/i.test(name)&&name!==myFile()){ da.push(name);
+        /* Prima di cancellarli annoto le righe che conoscono: servono le lapidi,
+           o una postazione scollegata le rimetterebbe in circolo al rientro. */
+        try{ const p=JSON.parse(await (await h.getFile()).text());
+          (p.rows||[]).forEach(r=>altrui.push(r.id)) }catch(e){} }
     for(const n of da){ try{ await dir.removeEntry(n); tolti++ }catch(e){} }
-    bumpEpoch(); peers=[]; conflicts=[]; pending=true;   // questa diventa la versione ufficiale
+    bumpEpoch(); lapidiPer(altrui); peers=[]; conflicts=[]; pending=true;   // questa diventa la versione ufficiale
     await syncNow(true);
     alert(`Cartella ricostruita: ${tolti} file rimossi.\nOra contiene solo la plancia di questa postazione.`);
   }catch(e){ alert('Ricostruzione non riuscita: '+e.message) }
@@ -987,8 +1027,12 @@ async function folderRestore(){
 }
 async function folderGrant(){
   if(!dir)return;
-  try{ if(await dir.requestPermission({mode:'readwrite'})==='granted'){ syncErr=''; await syncNow(true); startPolling() } }
-  catch(e){ syncErr=e.message }
+  try{ if(await dir.requestPermission({mode:'readwrite'})==='granted'){
+      /* Stesso controllo della riapertura: mentre il permesso era perso la cartella
+         può essere stata ricostruita, o il mio file può non esserci più. */
+      if(!decidiAdozione(await peekFolder())){ renderCfg(); return }
+      syncErr=''; await syncNow(true); startPolling(); render() } }
+  catch(e){ syncErr=humanErr(e) }
   renderCfg();
 }
 /* ============================================================
@@ -1133,10 +1177,13 @@ async function writeMine(){
       const fh=await dir.getFileHandle(myFile(),{create:true});
       const w=await fh.createWritable({keepExistingData:false});
       await w.write(data); await w.close();
-      pending=false; lockErr=false; lastPush=Date.now(); return true;
+      pending=false; lockErr=false; lastPush=Date.now();
+      try{ localStorage.setItem(PUBKEY,dir.name) }catch(_){}
+      return true;
     }catch(e){
       last=e;
-      if(k===1){ try{ await dir.removeEntry(myFile()) }catch(_){} }   // secondo tentativo: ricreo da zero
+      /* Niente più "cancello e ricreo": su SharePoint la cancellazione arriva agli altri
+         PC anche se la riscrittura poi fallisce, e il mio file sparisce davvero. */
       await sleepMs([700,2200,0][k]);
     }
   }
@@ -3260,6 +3307,7 @@ function download(n,c,t){const a=document.createElement('a');a.href=URL.createOb
 const stamp=()=>iso(new Date());
 function exportJSON(){download(`plancia_${stamp()}.json`,JSON.stringify(S,null,2),'application/json')}
 function applyImport(p,ufficiale){
+  const primaIds=(S.rows||[]).map(r=>r.id);
   S=Object.assign(defaults(),p);
   S.cfg=Object.assign(defaults().cfg,p.cfg||{});
   S.cfg.colw=Object.assign({...DEFCOLW},(p.cfg||{}).colw||{});
@@ -3269,7 +3317,7 @@ function applyImport(p,ufficiale){
   ensureT(); if(!p.T)touchAll();
   /* Senza questo, due secondi dopo la sincronizzazione rifonderebbe i file
      delle altre postazioni e i dati importati "tornerebbero indietro". */
-  if(ufficiale) bumpEpoch();
+  if(ufficiale){ bumpEpoch(); lapidiPer(primaIds) }
   autoRotate(); save(); renderAdmin(); render();
 }
 function importJSON(inp){
