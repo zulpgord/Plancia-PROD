@@ -714,15 +714,16 @@ const FSOK=()=>typeof window!=='undefined'&&!!window.showDirectoryPicker;
    file di una postazione e lo fonderebbero, o lo cancellerebbero ricostruendo la cartella. */
 const FILE='ASSEMBLY_dati.json';
 /* Da aumentare a ogni consegna: dice a colpo d'occhio quale copia è aperta su un PC. */
-const VERSIONE='30';
+const VERSIONE='31';
 const DEVKEY='planciaDevice', BASEKEY='planciaBase', RW={mode:'readwrite'};
-/* Dove salva questo PC: 'cartella' o 'browser'. La cartella scelta resta ricordata in
-   «scelta» anche salvando solo nel browser: per tornarci basta il menu. «dir» è quella in
-   uso adesso, e vale null quando si salva solo nel browser. */
-const MODOKEY='planciaSalva';
-let scelta=null, confVisto=false;
+/* Dove salva questo PC, come in LEAN-Warlock: 'browser', 'main' (cartella condivisa) o 'own'
+   (cartella propria). Le due cartelle si ricordano separate: per passare dall'una all'altra
+   basta il menu. «dir» è quella in uso adesso, null quando si salva solo nel browser. */
+const MODOKEY='planciaSalva', NOMI={main:'Cartella condivisa',own:'Cartella propria'};
+const CART={main:null,own:null};
+let chiave='', confVisto=false;
 const salvaModo=m=>{ try{ localStorage.setItem(MODOKEY,m) }catch(e){} };
-const modoBrowser=()=>{ try{ return localStorage.getItem(MODOKEY)==='browser' }catch(e){ return false } };
+const leggiModo=()=>{ let m=null; try{ m=localStorage.getItem(MODOKEY) }catch(e){} return m==='browser'||m==='own'?m:'main' };
 /* stato: ok · permesso · errore · manca · conflitto */
 let dir=null, dirName='', stato='ok', errore='', pending=false, letto=0, info=null, altro=null, creabile=false, pushTimer=null;
 
@@ -738,7 +739,7 @@ function setDeviceName(n){ DEV.name=(n||'').trim()||DEV.name; try{localStorage.s
 /* BASE = l'ultima volta che questo PC e il file erano d'accordo: impronta del file (f)
    e dei dati di qui (l). Sono due impronte distinte perché dopo il cambio settimana i dati
    locali scorrono mentre il file resta com'era, e non è una modifica di nessuno. */
-let BASE={f:'',l:''};
+let BASE={k:'',f:'',l:''};
 try{ BASE=Object.assign(BASE,JSON.parse(localStorage.getItem(BASEKEY)||'{}')) }catch(e){}
 const modificato=()=>BASE.l!==improntaDati(S);
 /** Dati e base si salvano sempre insieme. Se i dati non entrano nel browser la base va
@@ -752,9 +753,10 @@ function persisti(){
   }catch(e){ return false }
 }
 
+/* Archivio nuovo: le cartelle ricordate dalle versioni precedenti non vanno riaperte. */
 function idb(mode,fn){
   return new Promise((res,rej)=>{
-    const rq=indexedDB.open('planciaFS',2);
+    const rq=indexedDB.open('planciaCartelle',1);
     rq.onupgradeneeded=()=>{try{rq.result.createObjectStore('h')}catch(e){}};
     rq.onerror=()=>rej(rq.error);
     rq.onsuccess=()=>{const t=rq.result.transaction('h',mode),r=fn(t.objectStore('h'));
@@ -762,19 +764,16 @@ function idb(mode,fn){
   });
 }
 const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
-/* Ogni attesa sulla cartella passa di qui, per due motivi. Un file di OneDrive non scaricato
-   o una rete caduta possono non rispondere MAI: senza un limite si fermerebbe tutta la coda,
-   in silenzio. E se nel frattempo la cartella è stata scollegata o cambiata, la vecchia
-   operazione deve morire lì, non proseguire scrivendo in quella nuova. */
-const SUPERATA=new Error('cartella cambiata');
-const ATTESA=60000, LENTA=6000;
-let lento='';                                    // passaggio che sta durando troppo: si dice, non si tace
-function risp(p,cosa,max){
-  const d=dir; let t,a;
-  return Promise.race([p,new Promise((_,no)=>{
-      a=setTimeout(()=>{ if(d===dir){ lento=cosa; syncBadgeUpdate() } },LENTA);
-      t=setTimeout(()=>{ const e=new Error('la cartella non risponde: mi sono fermato mentre '+cosa); e.muta=1; no(e) },max||ATTESA) })])
-    .finally(()=>{ clearTimeout(t); clearTimeout(a); if(d===dir)lento='' })
+/* Ogni attesa sulla cartella passa di qui. Come LEAN-Warlock si aspetta finché il browser
+   risponde: una cartella di rete può metterci anche più di un minuto la prima volta, e
+   interrompere farebbe fallire un'operazione che stava riuscendo. Se dura lo si dice.
+   Se intanto la cartella è stata cambiata, la vecchia operazione muore qui e non prosegue
+   scrivendo in quella nuova. */
+const SUPERATA=new Error('cartella cambiata'), LENTA=6000;
+let lento='';
+function risp(p,cosa){
+  const d=dir, a=setTimeout(()=>{ if(d===dir){ lento=cosa; syncBadgeUpdate() } },LENTA);
+  return p.finally(()=>{ clearTimeout(a); if(d===dir)lento='' })
     .then(x=>{ if(d!==dir)throw SUPERATA; return x },e=>{ throw d!==dir?SUPERATA:e });
 }
 const permessoOk=async()=>await risp(dir.queryPermission(RW),'controllavo il permesso')==='granted';
@@ -808,20 +807,21 @@ function adotta(p,f){
   closePicker();
   S=p.s; Object.assign(S.cfg,mie); _archV=-1;
   info=p.info; scorriSeServe();
-  BASE={f,l:improntaDati(S)}; persisti();
+  BASE={k:chiave,f,l:improntaDati(S)}; persisti();
 }
 async function scriviFile(vecchio){
-  /* Il backup del giorno è il file com'era PRIMA della prima modifica di oggi. */
-  if(vecchio)await backupDelGiorno(vecchio);
   const l=improntaDati(S), ts=Date.now(), testo=pacchetto(ts);
   let err=null;
   for(const attesa of [0,700,2200]){
     if(attesa)await sleepMs(attesa);
     try{ await scriviTesto(FILE,testo); err=null; break }
-    catch(e){ err=e; if(e.muta||e===SUPERATA)break }
+    catch(e){ err=e; if(e===SUPERATA)break }
   }
   if(err)throw err;
-  BASE={f:impronta(testo),l}; info={da:DEV.name,ts}; persisti();
+  BASE={k:chiave,f:impronta(testo),l}; info={da:DEV.name,ts}; persisti();
+  /* La copia del giorno è il file com'era PRIMA della prima modifica di oggi. Si scrive in
+     disparte, a dati già salvati: non deve mai far aspettare il salvataggio. */
+  if(vecchio)bkRun(()=>backupDelGiorno(vecchio));
 }
 /* Una sola operazione sulla cartella per volta. */
 let coda=Promise.resolve();
@@ -851,7 +851,7 @@ async function passo(scelta){
   if(scelta==='file'||(fileCambiato&&(!quiCambiato||vuota(S)))){ adotta(p,f); nuovi=true }
   else if(quiCambiato){
     if(fileCambiato&&scelta!=='mio'){
-      if(improntaScorsa(p.s)===improntaDati(S)){ BASE={f,l:improntaDati(S)}; info=p.info; persisti() }
+      if(improntaScorsa(p.s)===improntaDati(S)){ BASE={k:chiave,f,l:improntaDati(S)}; info=p.info; persisti() }
       else { stato='conflitto'; altro={...p.info,n:p.s.rows.length}; return false }
     }else{
       if(fileCambiato&&!await salvaBackup('conflitto',t))throw new Error('backup non riuscito: non ho sovrascritto niente');
@@ -899,11 +899,11 @@ async function provaCartella(){
     ['Toglie il file',()=>d.removeEntry(N)]];
   for(const [nome,fn] of passi){
     const t=Date.now(); let e;
-    try{ const x=await Promise.race([Promise.resolve().then(fn),sleepMs(15000).then(()=>{ throw new Error('NESSUNA RISPOSTA in 15 secondi') })]);
+    try{ const x=await Promise.race([Promise.resolve().then(fn),sleepMs(60000).then(()=>{ throw new Error('NESSUNA RISPOSTA in 60 secondi') })]);
       e='ok'+(typeof x==='string'?' · '+x:'') }
     catch(err){ e='✕ '+(err.name&&err.name!=='Error'?err.name+' ':'')+err.message }
     r.push(`${nome}: ${e} (${((Date.now()-t)/1000).toFixed(1)} s)`);
-    if(e[0]==='✕'&&/Crea|Apre|Scrive|Completa/.test(nome))break;
+    if(e[0]==='✕'&&(/NESSUNA/.test(e)||/Crea|Apre|Scrive|Completa/.test(nome)))break;
   }
   alert('PROVA DELLA CARTELLA «'+d.name+'»\n\n'+r.join('\n'));
 }
@@ -930,31 +930,34 @@ async function creaFile(){
   await allinea('mio');
   if(stato==='ok')toast('File condiviso creato',true);
 }
-async function folderLink(){
-  if(!FSOK())return alert('La cartella condivisa richiede Chrome o Edge.\nCon altri browser restano Backup JSON e Importa JSON.');
+async function folderLink(k){
+  k=k||(chiave||'main');
+  if(!FSOK())return alert('Le cartelle richiedono Chrome o Edge.\nCon altri browser restano Backup JSON e Importa JSON.');
   let h;
   try{ h=await window.showDirectoryPicker(RW) }
   catch(e){ if(e.name!=='AbortError')alert('Collegamento non riuscito: '+e.message); aggiornaScheda(); return }
-  scelta=h; salvaModo('cartella'); BASE={f:'',l:''};      // cartella nuova: nessun accordo precedente
-  usaCartella(h); creabile=true;
-  try{ await idb('readwrite',s=>s.put(h,'dir')) }catch(e){}
-  await allinea(); await loadBackups(); aggiornaScheda();
+  CART[k]=h; if(BASE.k===k)BASE={k:'',f:'',l:''};         // cartella nuova: nessun accordo precedente
+  salvaModo(k); usaCartella(k); creabile=true;
+  idb('readwrite',s=>s.put(h,k)).catch(()=>toast('Il browser non riesce a ricordare la cartella: andrà riscelta'));
+  await allinea();
 }
-/** Passa a un'altra cartella (o a nessuna) SUBITO, senza aspettare le operazioni in corso:
- *  se la cartella non risponde è proprio il momento in cui si vuole staccarla. */
-function usaCartella(d){
-  clearTimeout(pushTimer); pushTimer=null;
-  dir=d; dirName=d?d.name:''; stato='ok'; errore=''; pending=false; letto=0; info=null; altro=null; creabile=false; backups=[];
+/** Passa a un'altra cartella ('main', 'own') o a nessuna ('') SUBITO, senza aspettare le
+ *  operazioni in corso su quella di prima. */
+function usaCartella(k){
+  clearTimeout(pushTimer); pushTimer=null; lento='';
+  chiave=k; dir=k?CART[k]:null; dirName=dir?dir.name:'';
+  stato='ok'; errore=''; pending=false; letto=0; info=null; altro=null; creabile=false; backups=[]; bkAperti=false;
   coda=Promise.resolve(); bkQueue=Promise.resolve(); confVisto=false; chiudiConflitto();
+  /* L'accordo vale per una cartella sola. Tornando dal solo browser alla stessa resta valido. */
+  if(k&&BASE.k!==k)BASE={k:'',f:'',l:''};
   persisti(); syncBadgeUpdate(); aggiornaScheda();
 }
-/** Menu «Dove si salvano i dati». BASE resta: tornando alla stessa cartella si sa ancora
- *  chi ha cambiato cosa nel frattempo. */
+/** Menu «Dove si salvano i dati». */
 async function setModo(m){
-  if(m==='browser'){ salvaModo(m); usaCartella(null); toast('Salvataggio solo in questo browser: i job restano qui',true); return }
-  if(!scelta)return folderLink();
-  salvaModo(m); usaCartella(scelta);
-  await folderGrant(); await loadBackups(); aggiornaScheda();
+  if(m==='browser'){ salvaModo(m); usaCartella(''); toast('Salvataggio solo in questo browser: i job restano qui',true); return }
+  if(!CART[m])return folderLink(m);
+  salvaModo(m); usaCartella(m); creabile=true;
+  await folderGrant();
 }
 /** «Carica dalla cartella»: vince il file, anche se qui ci sono modifiche. */
 async function caricaCartella(){
@@ -965,11 +968,12 @@ async function caricaCartella(){
 /** All'apertura: ritrova la cartella e carica il file. */
 async function folderRestore(){
   if(!FSOK())return;
-  let h=null; try{ h=await idb('readonly',s=>s.get('dir')) }catch(e){}
-  if(!h||scelta)return;                             // nel frattempo ne è stata scelta un'altra
-  scelta=h; if(modoBrowser()){ aggiornaScheda(); return }
-  dir=h; dirName=h.name;
-  await allinea(); await loadBackups(); aggiornaScheda();
+  try{ const h=await idb('readonly',s=>s.get('main')); if(h&&!CART.main)CART.main=h }catch(e){}
+  try{ const h=await idb('readonly',s=>s.get('own')); if(h&&!CART.own)CART.own=h }catch(e){}
+  if(chiave)return;                              // nel frattempo ne è stata scelta una
+  const m=leggiModo();
+  if(m==='browser'||!CART[m]){ aggiornaScheda(); return }
+  usaCartella(m); await allinea();
 }
 function humanErr(e){
   const m=String((e&&e.message)||e), n=(e&&e.name)||'';
@@ -1020,8 +1024,8 @@ const makeBackup=tag=>dir?salvaBackup(tag||'auto',pacchetto(Date.now())):Promise
 async function backupDelGiorno(testo){
   const d=new Date(), nome=`${BKPRE}${d.getFullYear()}${due2(d.getMonth()+1)}${due2(d.getDate())}-0000_giornaliero.json`;
   try{ await risp(dir.getFileHandle(nome),'cercavo la copia di oggi'); return }
-  catch(e){ if(e===SUPERATA||e.muta)throw e; if(e.name!=='NotFoundError')return }
-  try{ await scriviTesto(nome,testo); bkRun(()=>registraCopia(nome)).then(aggiornaScheda) }catch(e){ if(e===SUPERATA||e.muta)throw e }
+  catch(e){ if(e.name!=='NotFoundError')return }
+  try{ await scriviTesto(nome,testo); await registraCopia(nome) }catch(e){}
 }
 /* Il registro delle copie: un file che ne contiene i nomi, per non elencare la cartella. */
 const COPIE='ASSEMBLY_copie.json';
@@ -1106,19 +1110,19 @@ function schedaCartella(){
     :`<span class="syncdot ${stato==='ok'?'on':'err'}"></span>${esc(dirName)}`;
   return `<table class="stat"><thead><tr><th>Dove si salvano i dati</th><th>File</th><th>Accesso</th><th>Nome di questo PC</th></tr></thead><tbody><tr>
       <td><select id="modoSel" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px" onchange="setModo(this.value)">
-        <option value="browser" ${dir?'':'selected'}>Solo questo browser</option>
-        <option value="cartella" ${dir?'selected':''}>Cartella condivisa${scelta?' ('+esc(scelta.name)+')':'…'}</option></select></td>
+        <option value="browser" ${dir?'':'selected'}>Solo questo browser</option>${['main','own'].map(k=>`
+        <option value="${k}" ${chiave===k?'selected':''}>${NOMI[k]}${CART[k]?' ('+esc(CART[k].name)+')':'…'}</option>`).join('')}</select></td>
       <td>${dir?FILE:'—'}</td><td>${accesso}</td>
       <td><input value="${esc(DEV.name)}" onchange="setDeviceName(this.value)" style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%" title="Compare come autore dell'ultimo salvataggio"></td></tr></tbody></table>
     <div class="fstate ${dir?(stato==='ok'?'ok':'warn'):''}" style="margin-top:10px">${dir?et[stato]:'I dati restano solo su questo PC'}</div>
     ${dir&&pending?'<div class="fstate warn" style="margin-top:8px">⏳ Modifiche non ancora nella cartella: sono salvate su questo PC.</div>':''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button class="btn ${scelta?'':'primary'}" onclick="folderLink()">📁 ${scelta?'Cambia cartella':'Scegli cartella condivisa'}</button>
+      <button class="btn ${dir?'':'primary'}" onclick="folderLink()">📁 ${dir?'Cambia '+NOMI[chiave].toLowerCase():'Scegli cartella condivisa'}</button>
       ${dir?`<button class="btn primary" onclick="folderGrant()">⟲ Sincronizza ora</button>
       <button class="btn" onclick="caricaCartella()">⭳ Carica dalla cartella</button>
       <button class="btn" onclick="provaCartella()" title="Controlla ogni passaggio e dice dove si ferma">🩺 Prova la cartella</button>`:''}
     </div>
-    ${dir?`<details class="cfgDet" ${bkAperti?'open':''} ontoggle="bkAperti=this.open"><summary>Copie automatiche (${backups.length})</summary>
+    ${dir?`<details class="cfgDet" ${bkAperti?'open':''} ontoggle="if(this.open&&!bkAperti){bkAperti=true;loadBackups().then(aggiornaScheda)}else bkAperti=this.open"><summary>Copie automatiche</summary>
       <p>Ogni giorno, prima della prima modifica, viene copiato il file com'era. Restano le ultime ${BKMAX}.
         <button class="btn sm" onclick="makeBackup('manuale').then(ok=>{aggiornaScheda();toast(ok?'Backup creato':'Backup non riuscito',ok)})">＋ Crea adesso</button></p>
       <table class="stat"><tbody>${backups.map(n=>`<tr><td>${esc(bkLabel(n))}</td>
