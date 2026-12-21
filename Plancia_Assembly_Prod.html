@@ -713,7 +713,8 @@ const FSOK=()=>typeof window!=='undefined'&&!!window.showDirectoryPicker;
 /* Il nome non comincia per «plancia_»: le versioni precedenti lo scambierebbero per il
    file di una postazione e lo fonderebbero, o lo cancellerebbero ricostruendo la cartella. */
 const FILE='ASSEMBLY_dati.json';
-const VECCHI=/^plancia_.+\.json$/i;
+/* Da aumentare a ogni consegna: dice a colpo d'occhio quale copia è aperta su un PC. */
+const VERSIONE='30';
 const DEVKEY='planciaDevice', BASEKEY='planciaBase', RW={mode:'readwrite'};
 /* Dove salva questo PC: 'cartella' o 'browser'. La cartella scelta resta ricordata in
    «scelta» anche salvando solo nel browser: per tornarci basta il menu. «dir» è quella in
@@ -723,7 +724,7 @@ let scelta=null, confVisto=false;
 const salvaModo=m=>{ try{ localStorage.setItem(MODOKEY,m) }catch(e){} };
 const modoBrowser=()=>{ try{ return localStorage.getItem(MODOKEY)==='browser' }catch(e){ return false } };
 /* stato: ok · permesso · errore · manca · conflitto */
-let dir=null, dirName='', stato='ok', errore='', pending=false, letto=0, info=null, altro=null, vecchi=[], pushTimer=null;
+let dir=null, dirName='', stato='ok', errore='', pending=false, letto=0, info=null, altro=null, creabile=false, pushTimer=null;
 
 function myDevice(){
   let d=null; try{d=JSON.parse(localStorage.getItem(DEVKEY)||'null')}catch(e){}
@@ -777,10 +778,10 @@ function risp(p,cosa,max){
     .then(x=>{ if(d!==dir)throw SUPERATA; return x },e=>{ throw d!==dir?SUPERATA:e });
 }
 const permessoOk=async()=>await risp(dir.queryPermission(RW),'controllavo il permesso')==='granted';
-/* Elencare la cartella può essere lentissimo in rete se contiene molti file: si usa solo per
-   mostrare le copie e riconoscere i file vecchi, MAI prima di leggere o salvare i dati. */
-function elenco(max){ const d=dir;
-  return risp((async()=>{ const l=[]; for await(const [n] of d.entries()){ if(d!==dir)break; l.push(n) } return l })(),'elencavo i file',max||ATTESA) }
+/* MAI elencare la cartella (entries, keys, values), nemmeno in sottofondo. Il browser esegue
+   le operazioni sui file una alla volta: finché elenca, ogni altra lettura o scrittura aspetta,
+   anche su un'altra cartella e anche se l'elenco è stato abbandonato. Su una cartella di rete
+   dura minuti, e si bloccavano insieme salvataggio, sincronizzazione e cambio di cartella. */
 async function scriviTesto(nome,testo){
   const fh=await risp(dir.getFileHandle(nome,{create:true}),'creavo '+nome);
   const w=await risp(fh.createWritable({keepExistingData:false}),'aprivo in scrittura '+nome);
@@ -835,11 +836,11 @@ async function passo(scelta){
   if(!await permessoOk()){ stato='permesso'; return false }
   const t=await leggiFile();
   if(t===null){
-    vecchi=[];
-    /* Cartella troppo lenta da elencare: si va avanti senza cercare i file della versione vecchia. */
-    try{ vecchi=(await elenco(8000)).filter(n=>VECCHI.test(n)) }catch(e){ if(e===SUPERATA)throw e }
-    /* C'era e non c'è più, oppure la cartella è della versione precedente: non decido io. */
-    if((BASE.f||vecchi.length)&&scelta!=='mio'){ stato='manca'; return false }
+    if(vuota(S)){ creabile=!BASE.f; if(BASE.f){ stato='manca'; return false } }
+    /* Creo il file da solo solo se la cartella è stata scelta adesso o la plancia è nata qui.
+       Se c'era e non c'è più, o alla prima apertura dopo l'aggiornamento, decide una persona:
+       il primo PC che si apre potrebbe non essere quello con i dati corretti. */
+    else if((BASE.f||!creabile)&&scelta!=='mio'){ stato='manca'; return false }
     if(!vuota(S))await scriviFile(null);
     stato='ok'; letto=Date.now(); return false;
   }
@@ -895,8 +896,7 @@ async function provaCartella(){
     ['Crea un file',async()=>{ fh=await d.getFileHandle(N,{create:true}) }],
     ['Apre in scrittura',async()=>{ w=await fh.createWritable() }],
     ['Scrive',()=>w.write('prova')],['Completa',()=>w.close()],
-    ['Toglie il file',()=>d.removeEntry(N)],
-    ['Elenca la cartella',async()=>{ let n=0; for await(const x of d.entries())n++; return n+' elementi' }]];
+    ['Toglie il file',()=>d.removeEntry(N)]];
   for(const [nome,fn] of passi){
     const t=Date.now(); let e;
     try{ const x=await Promise.race([Promise.resolve().then(fn),sleepMs(15000).then(()=>{ throw new Error('NESSUNA RISPOSTA in 15 secondi') })]);
@@ -923,32 +923,20 @@ function apriConflitto(){
   e.style.display='flex';
 }
 
-/** Primo avvio dopo l'aggiornamento: la cartella ha solo i file della versione precedente. */
+/** Il file non c'è: lo crea questo PC, su richiesta. */
 async function creaFile(){
-  if(vuota(S)&&vecchi.length)return importaVecchi();
   if(!confirm(`Creare il file condiviso con i dati di questo PC (${S.rows.length} job)?\n\n`
     +'Fallo dal PC con i dati corretti: tutti gli altri caricheranno questa versione.'))return;
   await allinea('mio');
   if(stato==='ok')toast('File condiviso creato',true);
 }
-/** Questo PC è vuoto: parto dal file più recente fra quelli della versione precedente. */
-async function importaVecchi(){
-  try{
-    let m=null;
-    for(const n of vecchi){ try{ const p=interpreta(await leggiFile(n)||''); if(!m||p.info.ts>m.info.ts)m=p }catch(e){} }
-    if(!m)return alert('Nessun file leggibile della versione precedente.');
-    if(!confirm(`Partire dal salvataggio di «${m.info.da||'?'}» del ${quando(m.info.ts)} (${m.s.rows.length} job)?`))return;
-    adotta(m,''); BASE={f:'',l:''}; persisti(); ridisegna(); await allinea('mio');
-  }catch(e){ alert('Importazione non riuscita: '+humanErr(e)) }
-}
-
 async function folderLink(){
   if(!FSOK())return alert('La cartella condivisa richiede Chrome o Edge.\nCon altri browser restano Backup JSON e Importa JSON.');
   let h;
   try{ h=await window.showDirectoryPicker(RW) }
   catch(e){ if(e.name!=='AbortError')alert('Collegamento non riuscito: '+e.message); aggiornaScheda(); return }
   scelta=h; salvaModo('cartella'); BASE={f:'',l:''};      // cartella nuova: nessun accordo precedente
-  usaCartella(h);
+  usaCartella(h); creabile=true;
   try{ await idb('readwrite',s=>s.put(h,'dir')) }catch(e){}
   await allinea(); await loadBackups(); aggiornaScheda();
 }
@@ -956,7 +944,7 @@ async function folderLink(){
  *  se la cartella non risponde è proprio il momento in cui si vuole staccarla. */
 function usaCartella(d){
   clearTimeout(pushTimer); pushTimer=null;
-  dir=d; dirName=d?d.name:''; stato='ok'; errore=''; pending=false; letto=0; info=null; altro=null; vecchi=[]; backups=[];
+  dir=d; dirName=d?d.name:''; stato='ok'; errore=''; pending=false; letto=0; info=null; altro=null; creabile=false; backups=[];
   coda=Promise.resolve(); bkQueue=Promise.resolve(); confVisto=false; chiudiConflitto();
   persisti(); syncBadgeUpdate(); aggiornaScheda();
 }
@@ -1021,7 +1009,7 @@ const bkRun=fn=>(bkQueue=bkQueue.then(fn,fn));
 function salvaBackup(tag,testo){
   if(!dir)return Promise.resolve(false);
   return bkRun(async()=>{
-    try{ await scriviTesto(bkName(tag),testo); riordinaBackup(); return true }
+    try{ const n=bkName(tag); await scriviTesto(n,testo); await registraCopia(n); return true }
     catch(e){ return false }
   });
 }
@@ -1033,18 +1021,25 @@ async function backupDelGiorno(testo){
   const d=new Date(), nome=`${BKPRE}${d.getFullYear()}${due2(d.getMonth()+1)}${due2(d.getDate())}-0000_giornaliero.json`;
   try{ await risp(dir.getFileHandle(nome),'cercavo la copia di oggi'); return }
   catch(e){ if(e===SUPERATA||e.muta)throw e; if(e.name!=='NotFoundError')return }
-  try{ await scriviTesto(nome,testo); riordinaBackup() }catch(e){ if(e===SUPERATA||e.muta)throw e }
+  try{ await scriviTesto(nome,testo); bkRun(()=>registraCopia(nome)).then(aggiornaScheda) }catch(e){ if(e===SUPERATA||e.muta)throw e }
 }
-/** Elenco e pulizia delle copie: in disparte, senza far aspettare il salvataggio. */
-function riordinaBackup(){ loadBackups().then(pruneBackups).then(aggiornaScheda).catch(()=>{}) }
+/* Il registro delle copie: un file che ne contiene i nomi, per non elencare la cartella. */
+const COPIE='ASSEMBLY_copie.json';
 async function loadBackups(){
-  const l=[];
-  if(dir)try{ l.push(...(await elenco()).filter(n=>/^backup_\d{8}-\d+_[a-z]+\.json$/.test(n))) }catch(e){ if(e===SUPERATA)return backups }
-  return backups=l.sort().reverse();              // il nome contiene la data: ordina da solo
+  if(!dir)return backups=[];
+  try{ const t=await leggiFile(COPIE), l=t?JSON.parse(t).copie:[];
+    backups=(Array.isArray(l)?l:[]).filter(n=>/^backup_\d{8}-\d+_[a-z]+\.json$/.test(n)).sort().reverse(); }catch(e){}
+  return backups;
 }
-async function pruneBackups(){
-  for(const n of backups.slice(BKMAX)){ try{ await risp(dir.removeEntry(n),'toglievo una copia vecchia') }catch(e){ if(e===SUPERATA)return } }
-  backups=backups.slice(0,BKMAX);
+/** Aggiunge una copia al registro e toglie le più vecchie. Se non riesce la copia c'è comunque. */
+async function registraCopia(nome){
+  try{
+    await loadBackups();
+    const l=[...new Set([nome,...backups])].sort().reverse(), via=l.slice(BKMAX);
+    backups=l.slice(0,BKMAX);
+    await scriviTesto(COPIE,JSON.stringify({copie:backups}));
+    for(const n of via){ try{ await risp(dir.removeEntry(n),'toglievo una copia vecchia') }catch(e){ if(e===SUPERATA)return } }
+  }catch(e){}
 }
 async function restoreBackup(name){
   if(!dir)return;
@@ -1074,10 +1069,10 @@ function avvisoSync(){
     msg='⚠ <b>La cartella ha una versione diversa da questo PC.</b> Non ho sovrascritto niente.';
     azioni=b('Scegli quale tenere','apriConflitto()','primary');
   }else if(stato==='manca'){
-    msg=vecchi.length&&!BASE.f?'🆕 <b>La cartella contiene solo i file della versione precedente.</b> Crea il nuovo file condiviso dal PC con i dati corretti.'
+    msg=!BASE.f?'🆕 <b>Nella cartella non c\'è ancora il file condiviso.</b> Crealo dal PC con i dati corretti.'
       :'⚠ <b>Il file condiviso non è più nella cartella.</b> Se è stato spostato, rimettilo al suo posto e premi Aggiorna.';
     azioni=(BASE.f?b('Aggiorna','folderGrant()','primary'):'')
-      +b(vuota(S)?'Carica l\'ultimo salvataggio':`Crea il file da questo PC (${S.rows.length} job)`,'creaFile()',BASE.f?'':'primary');
+      +(vuota(S)?'':b(`Crea il file da questo PC (${S.rows.length} job)`,'creaFile()',BASE.f?'':'primary'));
   }else if(stato==='errore'){
     msg='⚠ <b>Cartella condivisa:</b> '+esc(errore)+'.'+(pending?' Le modifiche sono salvate solo su questo PC.':'');
     azioni=b('Riprova','folderGrant()','primary')+b('Prova la cartella','provaCartella()');
@@ -2471,7 +2466,7 @@ function renderCfg(){
     <div class="addrow"><input id="new${id}" placeholder="${ph}" onkeydown="if(event.key==='Enter')addItem('${k}','new${id}')">
     <button class="btn" onclick="addItem('${k}','new${id}')" title="Aggiungi">＋</button></div></div>`;
   adminCfg.innerHTML=`
-  <div class="full cfgTit"><h2>Impostazioni e dati</h2><p>Dove si salvano i dati, elenchi, calendario, backup</p></div>
+  <div class="full cfgTit"><h2>Impostazioni e dati</h2><p>Dove si salvano i dati, elenchi, calendario, backup · <b>versione ${VERSIONE}</b></p></div>
 
   <div class="card full"><h3>💾 Dove vengono salvati i dati</h3>
     <p class="hint">Tutto resta sempre salvato anche nel browser di questo PC. Con la cartella condivisa si carica a ogni apertura e si salva a ogni modifica.</p>
