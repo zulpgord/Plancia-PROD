@@ -458,6 +458,8 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
   <button class="btn" onclick="window.print()">⎙ Stampa</button>
   <button class="btn primary" onclick="addRow()">+ Nuova riga</button>
 </header>
+<!-- subito sotto l'intestazione: in fondo alla pagina, con tanti job, non lo vedrebbe nessuno -->
+<div id="avvisoSync"></div>
 
 <!-- ================= PLANCIA ================= -->
 <div id="viewBoard">
@@ -554,7 +556,6 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
   </div>
 </div>
 
-<div id="avvisoSync"></div>
 <div id="tvbar">
   <div class="tvtitle" id="tvTitle"></div>
   <div class="tvclock" id="tvClock"></div>
@@ -588,15 +589,15 @@ const DEFCOLW={piazzola:146,job:214,start:120,deadline:132,prog:170,tag:100,day:
 
 function defaults(){return{
   cfg:{title:'Reparto Assembly',startDate:mondayOfThisWeek(),weeks:2,daysPerWeek:6,tolerance:10,theme:'dark',
-       strictParty:false,autoRotate:true,dlWeeks:3,epoch:0,lockDays:7,declareLag:1,dotPeriod:'mese',
-       netKind:'rete',pollSec:5,colw:{...DEFCOLW}},
+       strictParty:false,autoRotate:true,dlWeeks:3,lockDays:7,declareLag:1,dotPeriod:'mese',
+       colw:{...DEFCOLW}},
   weights:{vuoto:0,ok:1,lieve:0.5,grave:0,hold:0,nl:0},
   labels:{vuoto:'Da fare',ok:'Completato',lieve:'Anomalia lieve',grave:'Anomalia grave',
           hold:'In fermo (On Hold)',nl:'Non lavorato'},
   piazzole:['1','4','5','8','Area 7 (5S)','Pressatura'],
   owners:['Ermini','Dollarini','Caforio','Micalizzi','Postini','Eddy','Gigi','Giuliano','Diego'],
   famiglie:['Bilge','Alfa Pure','FCM'],
-  layout:{}, devs:{},
+  layout:{},
   causali:['Mancanza materiale','Guasto macchina','Assenza operatore','Rilavorazione','Attesa collaudo','Attesa disegni','Cambio priorità','Altro'],
   /* Plancia vuota: nessun dato simulato. Le righe di esempio si caricano
      solo su richiesta esplicita da Admin. */
@@ -623,237 +624,89 @@ function seedRows(){
 
 let S=load(), unlocked=false;
 function load(){
-  try{const raw=localStorage.getItem(KEY);
-    if(raw){const p=JSON.parse(raw);const m=Object.assign(defaults(),p);
-      m.cfg=Object.assign(defaults().cfg,p.cfg||{});
-      m.cfg.colw=Object.assign({...DEFCOLW},(p.cfg||{}).colw||{});
-      return m;}
-  }catch(e){console.warn('storage non disponibile',e)}
+  try{const raw=localStorage.getItem(KEY); if(raw)return normalizza(JSON.parse(raw)) }
+  catch(e){console.warn('storage non disponibile',e)}
   return defaults();
 }
 let saveTimer;
 function save(){
-  try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+  if(!persisti())toast('⚠ Il browser non riesce a salvare: fai subito un Backup JSON');
   const f=document.getElementById('savedFlag');f.classList.add('on');
   clearTimeout(saveTimer);saveTimer=setTimeout(()=>f.classList.remove('on'),1100);
   queuePush();
 }
 
 /* ============================================================
-   MARCATURE ORARIE — ogni campo porta l'istante dell'ultima modifica.
-   Sono la base della fusione fra postazioni: vince sempre il più recente.
+   DATI — forma, contenuto condiviso, impronta
    ============================================================ */
 const uid=()=>Math.random().toString(36).slice(2)+Date.now().toString(36);
-/* Ogni postazione aggiunge alla marcatura una frazione fissa e diversa dalle altre.
-   Due PC che scrivono lo stesso campo nello stesso millisecondo ottengono comunque
-   un ordine netto e uguale su tutte le macchine: niente divergenze permanenti. */
-/* Marcature = millisecondi × 1000 + sale della postazione. Restano numeri interi esatti
-   (max ~1,8·10^15, ben sotto il limite di precisione), quindi nessun arrotondamento. */
-function devSalt(id){ let h=0; for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0; return h%997 }
-const TSCALE=1000;
-let SALT=0, clockHi=0;
-const tMs=t=>t>1e14?Math.floor(t/TSCALE):t;          // riporta una marcatura a data leggibile
-/* Orologio logico: non torna mai indietro ed è sempre maggiore di qualunque marcatura
-   già vista dalle altre postazioni. Così una modifica fatta DOPO aver letto il lavoro
-   altrui vince sempre, anche se i due orologi di sistema non sono allineati al millisecondo. */
-function nowT(){
-  let t=Date.now()*TSCALE+SALT;
-  if(t<=clockHi) t=(Math.floor(clockHi/TSCALE)+1)*TSCALE+SALT;
-  clockHi=t; return t;
+/* I file delle versioni precedenti scrivevano l'istante di archiviazione in
+   millisecondi × 1000: qui torna leggibile, qualunque sia la forma. */
+const tMs=t=>t>1e14?Math.floor(t/1000):t;
+/** Riporta alla forma attuale qualunque salvataggio: file condiviso, backup, versioni vecchie. */
+function normalizza(p){
+  /* Solo i campi della plancia: i vecchi file portavano anche dati della postazione che li
+     aveva scritti, e due PC identici sarebbero sembrati diversi. */
+  const d=defaults(), s=defaults();
+  Object.keys(d).forEach(k=>{ if(p&&p[k]!==undefined)s[k]=p[k] });
+  s.cfg=Object.assign(d.cfg,(p||{}).cfg||{});
+  s.cfg.colw=Object.assign({...DEFCOLW},s.cfg.colw||{});
+  ['piazzole','famiglie','owners','causali'].forEach(k=>{ if(!Array.isArray(s[k]))s[k]=d[k] });
+  ['rows','jobLog','archive','settimane'].forEach(k=>{ if(!Array.isArray(s[k]))s[k]=[] });
+  ['weights','labels'].forEach(k=>{ s[k]=Object.assign(d[k],s[k]||{}) });
+  if(!s.layout||typeof s.layout!=='object')s.layout={};
+  /* Resti della vecchia fusione fra postazioni: non servono più a nessuno. */
+  ['epoch','netKind','pollSec'].forEach(k=>delete s.cfg[k]);
+  s.jobLog.forEach(j=>delete j.t);
+  s.rows.forEach((r,i)=>{ if(!r.days)r.days=[]; if(!r.cause)r.cause=[]; if(r.ord==null)r.ord=i;
+    if(!Array.isArray(r.owners))r.owners=r.owner?[r.owner]:[];
+    if(r.famiglia==null)r.famiglia=''; if(r.start==null)r.start=0; });
+  s.archive.forEach(e=>{ if(!e.u)e.u=[e.d,e.o,e.p,e.j,e.s,e.c].join('|') });
+  return s;
 }
-function seenT(t){ if(t>clockHi)clockHi=t }
-/* Marcature nel futuro. La versione precedente, marcando una riga 49 volte,
-   spingeva l'orologio avanti anche di secondi: quelle marcature battono
-   qualunque modifica fatta adesso e la fanno "tornare indietro".
-   Le riporto al presente, con due minuti di tolleranza per gli orologi dei PC. */
-const TOLLFUT=10000;      // 10 secondi: tollera il disallineamento fra PC, non una deriva
-function sanaTs(o,lim,nuovo){
-  let n=0;
-  for(const k in o){ const v=o[k];
-    if(typeof v==='number'){ if(v>lim){ o[k]=nuovo; n++ } }
-    else if(v&&typeof v==='object') n+=sanaTs(v,lim,nuovo); }
-  return n;
+/* Preferenze di chi guarda: restano su questo PC e non viaggiano nel file, altrimenti
+   cambiare tema da un PC in consultazione risulterebbe una modifica alla plancia. */
+const PERSONALI=['theme','colw','dotPeriod'];
+/** Ciò che va nel file condiviso. Gli ormeggi sistemati da soli (auto) restano fuori:
+ *  dipendono dalla larghezza dello schermo, quindi basterebbe aprire la pianta per
+ *  risultare «modificati». */
+function contenuto(s){
+  s=s||S; const o={...s,cfg:{...s.cfg},layout:{}};
+  PERSONALI.forEach(k=>delete o.cfg[k]);
+  for(const k in (s.layout||{})) if(s.piazzole.includes(k)&&!s.layout[k].auto)o.layout[k]=s.layout[k];
+  return o;
 }
-function riparaFuturo(st){
-  if(!st)return 0;
-  /* Le riporto a due minuti fa, non a un millisecondo fa: devono perdere contro
-     qualunque modifica appena fatta, ma restare più recenti dei dati vecchi. */
-  const ora=Date.now()*TSCALE, lim=ora+TOLLFUT*TSCALE, nuovo=ora-TOLLFUT*TSCALE;
-  let n=sanaTs(st.T||{},lim,nuovo);
-  (st.jobLog||[]).forEach(j=>{ if(j.t>lim){ j.t=nuovo; n++ } });
-  (st.rows||[]).forEach(r=>{ if(r.arch>lim){ r.arch=nuovo; n++ } });
-  if(st.cfg&&st.cfg.epoch>lim){ st.cfg.epoch=nuovo; n++ }
-  if(clockHi>lim)clockHi=nuovo;
-  return n;
+/* Forma canonica: chiavi ordinate, vuoti ignorati. Un campo mancante e uno vuoto
+   sono la stessa cosa, e JSON trasforma in null i buchi degli array. */
+function canonico(v){
+  if(Array.isArray(v)){ const a=v.map(x=>{const c=canonico(x);return c===undefined?null:c});
+    while(a.length&&a[a.length-1]===null)a.pop(); return a.length?a:undefined }
+  if(v&&typeof v==='object'){ const o={}; let n=0;
+    Object.keys(v).sort().forEach(k=>{const c=canonico(v[k]); if(c!==undefined){o[k]=c;n++}}); return n?o:undefined }
+  return v===''||v==null?undefined:v;
 }
-function maxOf(o){ let m=0;
-  for(const k in o){ const v=o[k];
-    if(typeof v==='number'){ if(v>m)m=v } else if(v&&typeof v==='object'){ const x=maxOf(v); if(x>m)m=x } }
-  return m; }
-function ensureT(){
-  S.T=S.T||{cfg:{},sc:{},rows:{}}; S.T.cfg=S.T.cfg||{}; S.T.sc=S.T.sc||{}; S.T.rows=S.T.rows||{};
-  /* Un file scritto da una versione precedente può non avere tutti gli elenchi. */
-  const d=defaults();
-  ['piazzole','famiglie','owners','causali'].forEach(k=>{ if(!Array.isArray(S[k]))S[k]=d[k] });
-  if(!S.layout||typeof S.layout!=='object')S.layout={};
-  if(!S.devs||typeof S.devs!=='object')S.devs={};
-  ['weights','labels'].forEach(k=>{ S[k]=Object.assign(d[k],S[k]||{}) });
-  S.cfg=Object.assign(d.cfg,S.cfg||{});
-  if(!Array.isArray(S.rows))S.rows=[];
-  if(!Array.isArray(S.jobLog))S.jobLog=[];
-  if(!Array.isArray(S.archive))S.archive=[];
-  if(!Array.isArray(S.settimane))S.settimane=[];
-}
-function touchCfg(k){ ensureT(); S.T.cfg[k]=nowT() }
-function touchSc(k){ ensureT(); S.T.sc[k]=nowT() }
-function touchRow(id,...fs){ ensureT(); const t=S.T.rows[id]=S.T.rows[id]||{}; const n=nowT(); fs.forEach(f=>t[f]=n) }
-function touchAll(){
-  ensureT(); const n=nowT();
-  ['weights','labels','piazzole','famiglie','owners','causali','layout','devs'].forEach(k=>S.T.sc[k]=n);
-  Object.keys(S.cfg).forEach(k=>S.T.cfg[k]=n);
-  S.rows.forEach(r=>{const t=S.T.rows[r.id]=S.T.rows[r.id]||{};
-    ['piazzola','job','famiglia','owner','owners','start','deadline','dlBase','dlRip','note','ord','_new'].forEach(f=>t[f]=n);
-    for(let i=0;i<48;i++){t['d'+i]=n;t['c'+i]=n}});
-}
+function impronta(testo){ let h=0x811c9dc5, g=5381;
+  for(let i=0;i<testo.length;i++){ const c=testo.charCodeAt(i); h=Math.imul(h^c,0x01000193)>>>0; g=(Math.imul(g,33)+c)>>>0 }
+  return testo.length+':'+h.toString(36)+g.toString(36); }
+const improntaDati=s=>impronta(JSON.stringify(canonico(contenuto(s)))||'');
+const vuota=s=>!s.rows.length&&!s.jobLog.length&&!s.archive.length;
 
 /* ============================================================
-   FUSIONE FRA POSTAZIONI (Last-Write-Wins per singolo campo)
-   ============================================================ */
-/* ---- EPOCA: una postazione può dichiarare "questa è la versione ufficiale".
-   Serve quando si ripristina un backup: senza, la fusione rimetterebbe in circolo
-   tutto ciò che le altre postazioni hanno ancora nei propri file.
-
-   L'epoca vale però solo per una FINESTRA DI TEMPO. Fuori da quella finestra torna
-   la fusione normale campo per campo. Il motivo è concreto: una postazione con epoca
-   superiore ignora in silenzio tutte le altre, e se quelle non riescono a leggere il
-   suo file — permesso perso, condivisione caduta, cartella sbagliata — il
-   disallineamento non si chiude più da solo e nessuno se ne accorge. Mezz'ora è
-   abbondante perché un ripristino si propaghi; dopo, meglio riunirsi che restare
-   separati. ---- */
-const EPOCAGRACE=30*60*1000;
-const epochOf=x=>((x&&x.cfg&&x.cfg.epoch)||0);
-/* L'epoca è una marcatura logica: diviso TSCALE torna il millisecondo reale. */
-const epocaViva=e=>e>0&&(Date.now()-Math.floor(e/TSCALE))<EPOCAGRACE;
-function bumpEpoch(){ S.cfg.epoch=nowT(); touchCfg('epoch'); touchAll(); }
-/* Una versione ufficiale deve lasciare la lapide sulle righe che toglie. L'epoca
-   comanda solo per EPOCAGRACE: una postazione rimasta scollegata più a lungo
-   (permesso del browser perso, rete caduta) rientra con la fusione normale, e
-   senza lapide le righe tolte dal ripristino tornerebbero su tutti i PC.
-   Una riga modificata DOPO la lapide torna comunque: è lavoro vero (vedi mergeInto). */
-function lapidiPer(ids){
-  ensureT(); const vive=new Set(S.rows.map(r=>r.id)), n=nowT();
-  ids.forEach(id=>{ if(!id||vive.has(id))return;
-    const t=S.T.rows[id]=S.T.rows[id]||{}; t._del=n });
-}
-
-function mergeInto(A,B){
-  if(!B||typeof B!=='object')return;
-  A.T=A.T||{cfg:{},sc:{},rows:{}};
-  const bt=B.T||{cfg:{},sc:{},rows:{}};
-  riparaFuturo(B);                        // le marcature nel futuro non devono vincere
-  /* Porto avanti l'orologio logico oltre tutto ciò che ho appena visto. */
-  seenT(maxOf(bt));
-  (B.jobLog||[]).forEach(j=>seenT(j.t||0));
-
-  const ea=epochOf(A), eb=epochOf(B);
-  /* Fuori dalla finestra di validità l'epoca non comanda più: si fonde campo per campo
-     come fra pari, e l'epoca stessa si allinea con la regola normale del più recente. */
-  const comanda=epocaViva(Math.max(ea,eb));
-  if(comanda&&ea>eb) return;              // l'altra postazione è di un'epoca superata: la ignoro
-  if(comanda&&eb>ea){                     // è stata dichiarata una nuova versione ufficiale: la adotto in blocco
-    const cp=o=>JSON.parse(JSON.stringify(o));
-    A.cfg=cp(B.cfg||{}); A.cfg.colw=Object.assign({...DEFCOLW},(B.cfg||{}).colw||{});
-    ['weights','labels','piazzole','famiglie','owners','causali','layout','devs'].forEach(k=>{ if(B[k])A[k]=cp(B[k]) });
-    A.rows=cp(B.rows||[]); A.jobLog=cp(B.jobLog||[]); A.archive=cp(B.archive||[]); A.settimane=cp(B.settimane||[]);
-    A.T=cp(bt);
-    A.rows.forEach((r,i)=>{ if(!r.cause)r.cause=[]; if(r.ord==null)r.ord=i;
-      if(!Array.isArray(r.owners))r.owners=r.owner?[r.owner]:[]; delete r.closedAt });
-    return;
-  }
-  const bc=bt.cfg||{}, bs=bt.sc||{}, br_=bt.rows||{};
-
-  for(const k in (B.cfg||{})) if((bc[k]||0)>(A.T.cfg[k]||0)){ A.cfg[k]=B.cfg[k]; A.T.cfg[k]=bc[k] }
-  for(const k of ['weights','labels','piazzole','famiglie','owners','causali','layout','devs'])
-    if((bs[k]||0)>(A.T.sc[k]||0) && B[k]!==undefined){ A[k]=B[k]; A.T.sc[k]=bs[k] }
-
-  /* Le lapidi viaggiano nelle marcature, non nelle righe: vanno fuse a parte,
-     altrimenti un'eliminazione non raggiunge mai le altre postazioni. */
-  for(const id in br_){
-    const d=br_[id]._del||0; if(!d)continue;
-    const ta=A.T.rows[id]=A.T.rows[id]||{};
-    if(d>(ta._del||0))ta._del=d;
-  }
-  const maxTs=t=>Math.max(0,...Object.keys(t||{}).filter(k=>k!=='_del').map(k=>t[k]||0));
-
-  const idx={}; A.rows.forEach(r=>idx[r.id]=r);
-  (B.rows||[]).forEach(rb=>{
-    const bts=br_[rb.id]||{};
-    let ra=idx[rb.id];
-    if(!ra){
-      const mine=A.T.rows[rb.id]||{};
-      /* Torna solo se è stata modificata DOPO l'eliminazione: così non si perde lavoro altrui. */
-      if(mine._del && mine._del>=maxTs(bts)) return;
-      /* Riga assente qui: la copio per intero, non ho niente di locale da difendere. */
-      ra={id:rb.id,piazzola:rb.piazzola??'',job:rb.job??'',famiglia:rb.famiglia??'',owner:rb.owner??'',owners:(rb.owners||[]).slice(),start:rb.start??0,deadline:rb.deadline??0,dlBase:rb.dlBase||'',dlRip:(rb.dlRip||[]).slice(),
-          days:(rb.days||[]).slice(),cause:(rb.cause||[]).slice(),note:rb.note??'',ord:rb.ord??A.rows.length,arch:rb.arch??0};
-      if(rb.closedAt)ra.closedAt=rb.closedAt;
-      A.rows.push(ra); idx[rb.id]=ra;
-      const t0=A.T.rows[rb.id]=A.T.rows[rb.id]||{};
-      for(const ff in bts)t0[ff]=Math.max(t0[ff]||0,bts[ff]||0);
-    }
-    if(!ra.days)ra.days=[]; if(!ra.cause)ra.cause=[];
-    const ta=A.T.rows[rb.id]=A.T.rows[rb.id]||{};
-    ['piazzola','job','famiglia','owner','owners','start','deadline','dlBase','dlRip','note','ord','arch','_new'].forEach(f=>{
-      if((bts[f]||0)>(ta[f]||0)){ if(f!=='_new')ra[f]=rb[f]; ta[f]=bts[f] }
-    });
-    for(let i=0;i<48;i++){
-      if((bts['d'+i]||0)>(ta['d'+i]||0)){ ra.days[i]=(rb.days||[])[i]||''; ta['d'+i]=bts['d'+i] }
-      if((bts['c'+i]||0)>(ta['c'+i]||0)){ ra.cause[i]=(rb.cause||[])[i]||''; ta['c'+i]=bts['c'+i] }
-    }
-    if((bts._del||0)>(ta._del||0)) ta._del=bts._del;
-    if(rb.closedAt&&!ra.closedAt) ra.closedAt=rb.closedAt;
-  });
-  /* Una riga resta eliminata solo se nessun campo è stato toccato dopo l'eliminazione. */
-  A.rows=A.rows.filter(r=>{
-    const t=A.T.rows[r.id]; if(!t||!t._del)return true;
-    return maxTs(t)>t._del;
-  });
-  /* Ordine identico su tutte le postazioni: ord, poi id come spareggio deterministico. */
-  A.rows.sort((x,y)=>(x.ord??0)-(y.ord??0) || (x.id<y.id?-1:x.id>y.id?1:0));
-  /* Normalizzo i vuoti: JSON trasforma i buchi degli array in null e due postazioni
-     resterebbero "diverse" pur avendo gli stessi dati. */
-  A.rows.forEach(r=>{
-    r.days=r.days||[]; r.cause=r.cause||[];
-    for(let i=0;i<r.days.length;i++)if(r.days[i]==null)r.days[i]='';
-    for(let i=0;i<r.cause.length;i++)if(r.cause[i]==null)r.cause[i]='';
-    while(r.days.length&&!r.days[r.days.length-1])r.days.pop();
-    while(r.cause.length&&!r.cause[r.cause.length-1])r.cause.pop();
-  });
-
-  const lk=j=>j.rid+'|'+j.closed, m={};
-  (A.jobLog||[]).forEach(j=>m[lk(j)]=j);
-  (B.jobLog||[]).forEach(j=>{const e=m[lk(j)]; if(!e||(j.t||0)>(e.t||0))m[lk(j)]=j});
-  A.jobLog=Object.values(m);
-
-  const am={}; (A.archive||[]).forEach(e=>{if(!e.u)e.u=uid(); am[e.u]=e});
-  (B.archive||[]).forEach(e=>{if(e.u&&!am[e.u])am[e.u]=e});
-  A.archive=Object.values(am);
-
-  /* Le settimane archiviate si uniscono per data di inizio: mai duplicate. */
-  const sm={}; (A.settimane||[]).forEach(w=>sm[w.inizio]=w);
-  (B.settimane||[]).forEach(w=>{ if(!sm[w.inizio])sm[w.inizio]=w
-    else if((w.righe||[]).length>(sm[w.inizio].righe||[]).length)sm[w.inizio]=w });
-  A.settimane=Object.values(sm).sort((a,b)=>a.inizio<b.inizio?1:-1).slice(0,104);
-}
-
-/* ============================================================
-   CARTELLA CONDIVISA — un file per postazione.
-   Nessuna postazione scrive il file di un'altra: OneDrive non ha
-   nulla da mettere in conflitto. Ognuno legge tutti e fonde.
+   CARTELLA CONDIVISA — un solo file per tutto il reparto.
+   La plancia viene aggiornata una volta al giorno dal team; gli altri PC consultano.
+   Quindi: si carica il file all'apertura, si scrive quando si modifica, e prima di
+   scrivere si controlla che il file sia ancora quello caricato. Se è cambiato il file
+   E sono cambiati i dati qui, non si sovrascrive niente: si chiede.
+   Nessuna rilettura periodica, nessuna fusione.
    ============================================================ */
 const FSOK=()=>typeof window!=='undefined'&&!!window.showDirectoryPicker;
-const DEVKEY='planciaDevice';
-let dir=null, dirName='', peers=[], conflicts=[], lastSync=0, syncErr='', pushTimer=null, pollTimer=null, busy=false;
+/* Il nome non comincia per «plancia_»: le versioni precedenti lo scambierebbero per il
+   file di una postazione e lo fonderebbero, o lo cancellerebbero ricostruendo la cartella. */
+const FILE='ASSEMBLY_dati.json';
+const VECCHI=/^plancia_.+\.json$/i;
+const DEVKEY='planciaDevice', BASEKEY='planciaBase', RW={mode:'readwrite'};
+/* stato: ok · permesso · errore · manca · conflitto */
+let dir=null, dirName='', stato='ok', errore='', pending=false, letto=0, info=null, altro=null, vecchi=[], pushTimer=null;
 
 function myDevice(){
   let d=null; try{d=JSON.parse(localStorage.getItem(DEVKEY)||'null')}catch(e){}
@@ -861,41 +714,24 @@ function myDevice(){
     try{localStorage.setItem(DEVKEY,JSON.stringify(d))}catch(e){} }
   return d;
 }
-let DEV=myDevice(); SALT=devSalt(DEV.id);
-function setDeviceName(n){ DEV.name=(n||'').trim()||DEV.name; try{localStorage.setItem(DEVKEY,JSON.stringify(DEV))}catch(e){} pushNow(true) }
-const myFile=()=>`plancia_${DEV.id}.json`;
-const isConflict=n=>/conflit|conflict|\(\d+\)\.json$|-copia|copy\.json$/i.test(n);
+let DEV=myDevice();
+function setDeviceName(n){ DEV.name=(n||'').trim()||DEV.name; try{localStorage.setItem(DEVKEY,JSON.stringify(DEV))}catch(e){} }
 
-/* ---- IMPRONTA DEI DATI ----------------------------------------------------
-   Otto caratteri che riassumono tutto il contenuto condiviso. Due postazioni
-   con la stessa impronta hanno la stessa plancia, punto: non serve confrontare
-   riga per riga né fidarsi del fatto che "la cartella è collegata".
-   È la risposta diretta a «collego la cartella ma non vedo gli stessi dati». */
-function stateHash(st){
-  const o=st||S; let h=0x811c9dc5;
-  const put=s=>{ s=String(s==null?'':s);
-    for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0 } };
-  (o.rows||[]).slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).forEach(r=>{
-    put(r.id); put(r.job); put(r.piazzola); put(r.famiglia);
-    put((r.owners||[]).join(',')); put(r.start); put(r.deadline);
-    put(r.note); put(r.arch?1:0);
-    put((r.days||[]).map(x=>x||'').join('|'));
-    put((r.cause||[]).map(x=>x||'').join('|'));
-  });
-  return h.toString(16).padStart(8,'0');
-}
-/* ---- REGISTRO DELLE LETTURE ------------------------------------------------
-   Ogni volta che leggo il file di una postazione annoto il momento in cui
-   quel file era stato scritto. Pubblicando l'annotazione, ciascuno può vedere
-   se gli altri lo stanno davvero leggendo: una postazione che scrive
-   regolarmente ma non legge nessuno è il sintomo esatto della cartella
-   sbagliata o del permesso perso, ed è invisibile in ogni altro modo. */
-const SEENKEY='planciaSeen';
-let mySeen={};
-try{ mySeen=JSON.parse(localStorage.getItem(SEENKEY)||'{}')||{} }catch(e){ mySeen={} }
-function notaLettura(id,at){
-  if(!id)return; mySeen[id]=Math.max(mySeen[id]||0,at||0,1);
-  try{ localStorage.setItem(SEENKEY,JSON.stringify(mySeen)) }catch(e){}
+/* BASE = l'ultima volta che questo PC e il file erano d'accordo: impronta del file (f)
+   e dei dati di qui (l). Sono due impronte distinte perché dopo il cambio settimana i dati
+   locali scorrono mentre il file resta com'era, e non è una modifica di nessuno. */
+let BASE={f:'',l:''};
+try{ BASE=Object.assign(BASE,JSON.parse(localStorage.getItem(BASEKEY)||'{}')) }catch(e){}
+const modificato=()=>BASE.l!==improntaDati(S);
+/** Dati e base si salvano sempre insieme. Se i dati non entrano nel browser la base va
+ *  tolta: alla riapertura dati vecchi con base nuova sembrerebbero una modifica legittima
+ *  e sovrascriverebbero il file buono. */
+function persisti(){
+  try{
+    localStorage.removeItem(BASEKEY);
+    localStorage.setItem(KEY,JSON.stringify(S));
+    localStorage.setItem(BASEKEY,JSON.stringify(BASE)); return true;
+  }catch(e){ return false }
 }
 
 function idb(mode,fn){
@@ -907,145 +743,167 @@ function idb(mode,fn){
       t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)};
   });
 }
-/** Guarda cosa c'è già nella cartella PRIMA di scriverci qualsiasi cosa. */
-async function peekFolder(){
-  let altre=0, righe=0, mio=false, illeggibili=0;
-  for await(const [name,h] of dir.entries()){
-    if(!/^plancia_.+\.json$/i.test(name)||isConflict(name))continue;
-    if(name===myFile()){ mio=true; continue }
-    /* Un file che non riesco a leggere (SharePoint non l'ha ancora scaricato, è a metà
-       o bloccato) NON è un file assente: contarlo come assente fa credere la cartella
-       vuota, e il fondatore sovrascriverebbe il lavoro altrui. */
-    try{ const p=JSON.parse(await (await h.getFile()).text());
-      altre++; righe=Math.max(righe,(p.rows||[]).length); }catch(e){ illeggibili++ }
-  }
-  return {altre,righe,mio,illeggibili};
+const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
+async function scriviTesto(nome,testo){
+  const fh=await dir.getFileHandle(nome,{create:true});
+  const w=await fh.createWritable({keepExistingData:false});
+  await w.write(testo); await w.close();
 }
-/* Questa postazione ha già lavorato sulla cartella condivisa? Il registro delle
-   letture copre anche i PC aggiornati da una versione che non annotava la pubblicazione. */
-const PUBKEY='planciaPubblicato';
-function giaCondivisa(){
-  let v=null; try{ v=localStorage.getItem(PUBKEY) }catch(e){}
-  if(v) return !!dir&&v===dir.name;               // solo la stessa cartella: un'altra va chiesta
-  return Object.keys(mySeen||{}).length>0;
+/** Testo del file condiviso, o null se non c'è. Un file vuoto è una scrittura interrotta. */
+async function leggiFile(nome){
+  let fh; try{ fh=await dir.getFileHandle(nome||FILE) }catch(e){ if(e&&e.name==='NotFoundError')return null; throw e }
+  const t=await (await fh.getFile()).text();
+  return t.trim()?t:null;
 }
-/** Copia scaricata nei Download prima di scartare qualunque dato locale. */
-function copiaLocaleDiSicurezza(){
-  try{ download(`copia-locale_${DEV.id}_${stamp()}.json`,JSON.stringify(S,null,2),'application/json') }catch(e){}
+/** Interpreta un salvataggio. Se non è una plancia si ferma: meglio un errore che un file sovrascritto. */
+function interpreta(testo){
+  let j; try{ j=JSON.parse(testo) }catch(e){ throw new Error('il file condiviso è incompleto o illeggibile (forse è ancora in sincronizzazione)') }
+  const p=j&&j.data||j;
+  if(!p||!Array.isArray(p.rows)||!p.cfg)throw new Error('il file non contiene una plancia');
+  return {s:normalizza(p),info:{da:j.da||(j.device||{}).name||'',ts:j.ts||(j.device||{}).at||0}};
 }
-/** Decide se questa postazione porta i propri dati o adotta quelli già presenti.
- *  Vale sia al primo collegamento sia alla riapertura del file. */
-function decidiAdozione(q){
-  if(q.mio){ ensureT(); return true }              // riconnessione: stato e marcature restano
-  /* Il mio file non si vede ma ho già lavorato su questa cartella: SharePoint non l'ha
-     ancora riportato, o è stato tolto da una ricostruzione. Fondo normalmente: le
-     lapidi di un eventuale ripristino tolgono le righe superate, e il lavoro fatto
-     offline non va buttato per un file che magari c'è ancora. */
-  if(giaCondivisa()){ ensureT(); return true }
-  if(q.illeggibili>0){
-    alert(`Nella cartella ci sono ${q.illeggibili} file di altre postazioni che al momento non si riescono a leggere `+
-      `(SharePoint potrebbe non averli ancora scaricati).\n\nNon collego per ora, così non si sovrascrive niente. Riprova fra un minuto.`);
-    return false;
-  }
-  if(q.altre>0){
-    /* Cartella già avviata e io non ci ho mai scritto: adotto, non impongo.
-       Marcature azzerate = non posso vincere su nessun campo altrui. */
-    if(S.rows.length && !confirm(
-      `Nella cartella ci sono già ${q.altre} postazione/i con ${q.righe} job.\n\n`+
-      `Questa postazione ha ${S.rows.length} righe locali non ancora condivise.\n\n`+
-      `OK  = scarico la plancia condivisa e scarto i dati locali (consigliato)\n`+
-      `Annulla = non collego niente, così puoi prima fare un Backup JSON`)) return false;
-    if(S.rows.length) copiaLocaleDiSicurezza();
-    const tieni={theme:S.cfg.theme,colw:S.cfg.colw};
-    S=defaults(); S.cfg.theme=tieni.theme; S.cfg.colw=tieni.colw; ensureT();
-    return true;
-  }
-  ensureT(); touchAll(); return true;              // cartella vuota: sono io il fondatore
-}
+const pacchetto=ts=>JSON.stringify({app:'Plancia Assembly',v:4,ts,da:DEV.name,data:contenuto()});
 
-/** Azzera la cartella e ripubblica solo lo stato di QUESTA postazione.
- *  Serve alla migrazione: rimuove i file lasciati da versioni precedenti. */
-async function folderRebuild(){
+/** I dati letti diventano la plancia di questo PC. */
+function adotta(p,f){
+  const mie={}; PERSONALI.forEach(k=>mie[k]=S.cfg[k]);
+  closePicker();
+  S=p.s; Object.assign(S.cfg,mie); _archV=-1;
+  info=p.info; scorriSeServe();
+  BASE={f,l:improntaDati(S)}; persisti();
+}
+async function scriviFile(vecchio){
+  /* Il backup del giorno è il file com'era PRIMA della prima modifica di oggi. */
+  if(vecchio)await backupDelGiorno(vecchio);
+  const l=improntaDati(S), ts=Date.now(), testo=pacchetto(ts);
+  let err=null;
+  for(const attesa of [0,700,2200]){
+    if(attesa)await sleepMs(attesa);
+    try{ await scriviTesto(FILE,testo); err=null; break }catch(e){ err=e }
+  }
+  if(err)throw err;
+  BASE={f:impronta(testo),l}; info={da:DEV.name,ts}; persisti();
+}
+/* Una sola operazione sulla cartella per volta. */
+let coda=Promise.resolve();
+/** scelta: 'file' = tieni la cartella, 'mio' = tieni questo PC. Senza scelta decide da solo
+ *  se è cambiato un lato solo. Restituisce true se i dati a schermo sono cambiati. */
+function allinea(scelta){ return coda=coda.then(()=>passo(scelta)).catch(e=>{ stato='errore'; errore=humanErr(e); return false })
+  .then(nuovi=>{ pending=!!dir&&!vuota(S)&&modificato(); if(nuovi)ridisegna(); syncBadgeUpdate(); aggiornaScheda(); return nuovi }) }
+async function passo(scelta){
+  if(!dir)return false;
+  if(await dir.queryPermission(RW)!=='granted'){ stato='permesso'; return false }
+  const t=await leggiFile();
+  if(t===null){
+    vecchi=[]; for await(const [n] of dir.entries()) if(VECCHI.test(n))vecchi.push(n);
+    /* C'era e non c'è più, oppure la cartella è della versione precedente: non decido io. */
+    if((BASE.f||vecchi.length)&&scelta!=='mio'){ stato='manca'; return false }
+    if(!vuota(S))await scriviFile(null);
+    stato='ok'; letto=Date.now(); return false;
+  }
+  const f=impronta(t), p=interpreta(t);
+  /* Da qui alla decisione nessuna attesa: una modifica fatta nel frattempo non sfugge. */
+  const quiCambiato=modificato(), fileCambiato=f!==BASE.f;
+  let nuovi=false;
+  if(scelta==='file'||(fileCambiato&&(!quiCambiato||vuota(S)))){ adotta(p,f); nuovi=true }
+  else if(quiCambiato){
+    if(fileCambiato&&scelta!=='mio'){
+      if(improntaScorsa(p.s)===improntaDati(S)){ BASE={f,l:improntaDati(S)}; info=p.info; persisti() }
+      else { stato='conflitto'; altro={...p.info,n:p.s.rows.length}; return false }
+    }else{
+      if(fileCambiato&&!await salvaBackup('conflitto',t))throw new Error('backup non riuscito: non ho sovrascritto niente');
+      await scriviFile(t);
+    }
+  }else info=p.info;
+  stato='ok'; errore=''; altro=null; letto=Date.now(); return nuovi;
+}
+/** Impronta di un altro salvataggio portato alla settimana corrente: due PC che aprono di
+ *  lunedì lo stesso file di venerdì non devono risultare diversi. */
+function improntaScorsa(s){ const mio=S; S=s; try{ scorriSeServe(); return improntaDati(S) }finally{ S=mio; _archV=-1 } }
+
+function queuePush(){ if(!dir)return; pending=true; clearTimeout(pushTimer); pushTimer=setTimeout(()=>{ pushTimer=null; allinea() },800) }
+function ridisegna(){
+  document.body.classList.toggle('light',S.cfg.theme==='light');
+  subtitle.textContent=S.cfg.title;
+  if(vistaCorrente==='map')renderMap(); else render();
+  if(unlocked)renderAdmin();
+}
+async function risolvi(scelta){
+  if(!confirm(scelta==='file'
+    ?'Caricare la versione della cartella?\n\nLe modifiche fatte solo su questo PC vengono sostituite. Prima ne salvo una copia fra i backup.'
+    :'Tenere la versione di questo PC?\n\nIl file della cartella viene sostituito. Prima ne salvo una copia fra i backup.'))return;
+  if(scelta==='file'&&!await salvaBackup('conflitto',pacchetto(Date.now())))exportJSON();
+  await allinea(scelta);
+  if(stato==='ok')toast(scelta==='file'?'Caricata la versione della cartella':'Salvata la versione di questo PC');
+}
+/** Pulsante «Aggiorna»: ricarica dalla cartella, chiedendo il permesso se serve. */
+async function folderGrant(){
   if(!dir)return;
-  await makeBackup('ricostruzione');
-  if(!confirm('RICOSTRUIRE LA CARTELLA CONDIVISA\n\n'+
-    'Vengono eliminati i file di TUTTE le postazioni e ripubblicata solo la plancia di questo PC '+
-    `(${S.rows.length} job).\n\nGli altri PC, riaprendo, scaricheranno questa versione.\n\n`+
-    'Fai prima un Backup JSON. Procedere?'))return;
-  let tolti=0;
+  try{ if(await dir.queryPermission(RW)!=='granted')await dir.requestPermission(RW) }catch(e){}
+  await allinea();
+  if(stato==='ok')toast('Plancia aggiornata dalla cartella condivisa');
+}
+/** Primo avvio dopo l'aggiornamento: la cartella ha solo i file della versione precedente. */
+async function creaFile(){
+  if(vuota(S)&&vecchi.length)return importaVecchi();
+  if(!confirm(`Creare il file condiviso con i dati di questo PC (${S.rows.length} job)?\n\n`
+    +'Fallo dal PC con i dati corretti: tutti gli altri caricheranno questa versione.'))return;
+  await allinea('mio');
+  if(stato==='ok')toast('File condiviso creato');
+}
+/** Questo PC è vuoto: parto dal file più recente fra quelli della versione precedente. */
+async function importaVecchi(){
   try{
-    const da=[], altrui=[];
-    for await(const [name,h] of dir.entries())
-      if(/^plancia_.+\.json$/i.test(name)&&name!==myFile()){ da.push(name);
-        /* Prima di cancellarli annoto le righe che conoscono: servono le lapidi,
-           o una postazione scollegata le rimetterebbe in circolo al rientro. */
-        try{ const p=JSON.parse(await (await h.getFile()).text());
-          (p.rows||[]).forEach(r=>altrui.push(r.id)) }catch(e){} }
-    for(const n of da){ try{ await dir.removeEntry(n); tolti++ }catch(e){} }
-    bumpEpoch(); lapidiPer(altrui); peers=[]; conflicts=[]; pending=true;   // questa diventa la versione ufficiale
-    await syncNow(true);
-    alert(`Cartella ricostruita: ${tolti} file rimossi.\nOra contiene solo la plancia di questa postazione.`);
-  }catch(e){ alert('Ricostruzione non riuscita: '+e.message) }
-  renderCfg();
+    let m=null;
+    for(const n of vecchi){ try{ const p=interpreta(await leggiFile(n)||''); if(!m||p.info.ts>m.info.ts)m=p }catch(e){} }
+    if(!m)return alert('Nessun file leggibile della versione precedente.');
+    if(!confirm(`Partire dal salvataggio di «${m.info.da||'?'}» del ${quando(m.info.ts)} (${m.s.rows.length} job)?`))return;
+    adotta(m,''); BASE={f:'',l:''}; persisti(); ridisegna(); await allinea('mio');
+  }catch(e){ alert('Importazione non riuscita: '+humanErr(e)) }
 }
 
 async function folderLink(){
   if(!FSOK())return alert('La cartella condivisa richiede Chrome o Edge.\nCon altri browser restano Backup JSON e Importa JSON.');
   let scelta;
-  try{ scelta=await window.showDirectoryPicker({mode:'readwrite'}) }
+  try{ scelta=await window.showDirectoryPicker(RW) }
   catch(e){ if(e.name!=='AbortError')alert('Collegamento non riuscito: '+e.message); return }
-  const prec=dir; dir=scelta;
-  try{
-    const q=await peekFolder();
-    if(!decidiAdozione(q)){ dir=prec; return }
-    dirName=dir.name; await idb('readwrite',s=>s.put(dir,'dir'));
-    pending=true;
-    await syncNow(true); startPolling(); await loadBackups(); renderCfg(); render();
-    if(!syncErr && q.altre>0 && !q.mio)
-      alert(`Collegata. Scaricati ${S.rows.length} job dalla plancia condivisa.\nNessun dato degli altri è stato sovrascritto.`);
-    if(syncErr)alert('Cartella collegata e lettura funzionante, ma la scrittura è bloccata.\n\n'+syncErr+
-      '\n\nTrovi la procedura di sblocco nella scheda qui sotto. I tuoi dati restano al sicuro su questo PC.');
-  }catch(e){ dir=prec; alert('Collegamento non riuscito: '+e.message) }
+  await coda;
+  dir=scelta; dirName=dir.name; BASE={f:'',l:''}; info=null; persisti();   // cartella nuova: nessun accordo precedente
+  try{ await idb('readwrite',s=>s.put(dir,'dir')) }catch(e){}
+  await allinea(); await loadBackups(); aggiornaScheda();
 }
 async function folderUnlink(){
-  dir=null;dirName='';peers=[];conflicts=[];clearInterval(pollTimer);
-  try{await idb('readwrite',s=>s.delete('dir'))}catch(e){} renderCfg();
+  await coda; clearTimeout(pushTimer);
+  dir=null; dirName=''; stato='ok'; pending=false; info=null; backups=[]; BASE={f:'',l:''}; persisti();
+  try{await idb('readwrite',s=>s.delete('dir'))}catch(e){}
+  syncBadgeUpdate(); aggiornaScheda();
 }
+/** All'apertura: ritrova la cartella e carica il file. */
 async function folderRestore(){
   if(!FSOK())return;
-  try{
-    const h=await idb('readonly',s=>s.get('dir')); if(!h)return;
-    if(await h.queryPermission({mode:'readwrite'})!=='granted'){
-      dir=h; dirName=h.name; syncErr='permesso da riconfermare'; renderCfg(); return;
-    }
-    dir=h; dirName=h.name;
-    /* Anche alla riapertura verifico: se il mio file non c'è più (cartella ricostruita
-       o ripulita) devo adottare, non ripubblicare i miei dati vecchi. */
-    if(!decidiAdozione(await peekFolder())){ dir=null; return }
-    await syncNow(true); startPolling(); render(); loadBackups().then(renderCfg);
-  }catch(e){}
+  let h=null; try{ h=await idb('readonly',s=>s.get('dir')) }catch(e){}
+  if(!h)return;
+  dir=h; dirName=h.name;
+  await allinea(); await loadBackups(); aggiornaScheda();
 }
-async function folderGrant(){
-  if(!dir)return;
-  try{ if(await dir.requestPermission({mode:'readwrite'})==='granted'){
-      /* Stesso controllo della riapertura: mentre il permesso era perso la cartella
-         può essere stata ricostruita, o il mio file può non esserci più. */
-      if(!decidiAdozione(await peekFolder())){ renderCfg(); return }
-      syncErr=''; await syncNow(true); startPolling(); render() } }
-  catch(e){ syncErr=humanErr(e) }
-  renderCfg();
+function humanErr(e){
+  const m=String((e&&e.message)||e), n=(e&&e.name)||'';
+  if(/underlying filesystem|NoModificationAllowed|NotReadable/i.test(n+m)) return 'il file è bloccato, aperto da un altro programma o non ancora scaricato da OneDrive';
+  if(/NotAllowed|not allowed|permission/i.test(n+m)) return 'manca il permesso di scrittura sulla cartella';
+  if(/NotFound|Abort|network/i.test(n+m)) return 'cartella non raggiungibile';
+  return m;
 }
+const quando=ts=>ts?new Date(tMs(ts)).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
+
 /* ============================================================
-   BACKUP AUTOMATICI A ROTAZIONE
-   Snapshot datati nella cartella condivisa. La sincronizzazione li ignora
-   (legge solo i file plancia_*), quindi non interferiscono con la fusione.
+   BACKUP A ROTAZIONE — copie datate nella cartella condivisa.
+   Con un file solo sono la vera rete di sicurezza.
    ============================================================ */
-const BKPRE='backup_', BKMAX=12;
+const BKPRE='backup_', BKMAX=20;
 let backups=[];
 const due2=n=>String(n).padStart(2,'0');
 /* Orario fino ai millisecondi: l'elenco si ordina per nome, e due backup ravvicinati
-   verrebbero altrimenti ordinati per tag invece che per momento — il ripristino
-   pescherebbe la versione sbagliata. */
+   verrebbero altrimenti ordinati per tag invece che per momento. */
 function bkName(tag){
   const d=new Date();
   return `${BKPRE}${d.getFullYear()}${due2(d.getMonth()+1)}${due2(d.getDate())}-`
@@ -1055,35 +913,34 @@ function bkName(tag){
 function bkLabel(n){
   const m=n.match(/^backup_(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})\d{0,5}_(.+)\.json$/);
   if(!m)return n;
-  const tag={auto:'automatico',giornaliero:'giornaliero',rotazione:'rotazione settimana',
-    import:'prima di importare',ricostruzione:'prima di ricostruire',azzeramento:'prima di azzerare',
-    storico:'prima di cancellare lo storico',manuale:'manuale'}[m[6]]||m[6];
+  const tag={auto:'automatico',giornaliero:'prima delle modifiche del giorno',rotazione:'rotazione settimana',
+    import:'prima di importare',ricostruzione:'prima di ricostruire',azzeramento:'prima di azzerare',ripristino:'prima di ripristinare',
+    storico:'prima di cancellare lo storico',conflitto:'versione scartata in un conflitto',manuale:'manuale'}[m[6]]||m[6];
   return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]} · ${tag}`;
 }
-/* Le operazioni sui backup vanno in fila indiana: due pulizie sovrapposte
-   leggerebbero lo stesso elenco e cancellerebbero più file del dovuto. */
+/* In fila indiana: due pulizie sovrapposte cancellerebbero più file del dovuto. */
 let bkQueue=Promise.resolve();
 const bkRun=fn=>(bkQueue=bkQueue.then(fn,fn));
-
-/** Snapshot di sicurezza. Chiamato PRIMA di ogni operazione distruttiva. */
-function makeBackup(tag){
+function salvaBackup(tag,testo){
   if(!dir)return Promise.resolve(false);
   return bkRun(async()=>{
-    try{
-      const fh=await dir.getFileHandle(bkName(tag||'auto'),{create:true});
-      const w=await fh.createWritable(); await w.write(JSON.stringify(snapshot())); await w.close();
-      await loadBackups(); await pruneBackups();
-      return true;
-    }catch(e){ return false }
+    try{ await scriviTesto(bkName(tag),testo); await loadBackups(); await pruneBackups(); return true }
+    catch(e){ return false }
   });
 }
+/** Copia dei dati di adesso. Il testo si prepara SUBITO, non dentro la coda: chi chiama
+ *  sta per cancellare qualcosa, e un attimo dopo si salverebbe la plancia già vuota. */
+const makeBackup=tag=>dir?salvaBackup(tag||'auto',pacchetto(Date.now())):Promise.resolve(false);
+async function backupDelGiorno(testo){
+  await loadBackups();
+  const d=new Date(), oggi=`${BKPRE}${d.getFullYear()}${due2(d.getMonth()+1)}${due2(d.getDate())}-`;
+  if(!backups.some(n=>n.startsWith(oggi)&&/_giornaliero\.json$/.test(n)))await salvaBackup('giornaliero',testo);
+}
 async function loadBackups(){
-  backups=[];
-  if(!dir)return backups;
-  try{ for await(const [name] of dir.entries())
-    if(name.startsWith(BKPRE)&&name.endsWith('.json')&&!isConflict(name))backups.push(name); }catch(e){}
-  backups.sort().reverse();                       // il nome contiene la data: ordina da solo
-  return backups;
+  const l=[];
+  if(dir)try{ for await(const [name] of dir.entries())
+    if(/^backup_\d{8}-\d+_[a-z]+\.json$/.test(name))l.push(name); }catch(e){}
+  return backups=l.sort().reverse();              // il nome contiene la data: ordina da solo
 }
 async function pruneBackups(){
   for(const n of backups.slice(BKMAX)){ try{ await dir.removeEntry(n); }catch(e){} }
@@ -1091,213 +948,75 @@ async function pruneBackups(){
 }
 async function restoreBackup(name){
   if(!dir)return;
-  await bkQueue;                                   // aspetto eventuali backup in corso
   if(!confirm(`RIPRISTINO\n\n${bkLabel(name)}\n\n`+
-    `Questa versione sostituirà la plancia su TUTTE le postazioni.\n`+
+    `Questa versione sostituirà la plancia condivisa.\n`+
     `Lo stato attuale viene salvato come backup prima di procedere.\n\nProcedere?`))return;
   try{
-    await makeBackup('manuale');
-    const h=await dir.getFileHandle(name);
-    const p=JSON.parse(await (await h.getFile()).text());
-    applyImport(p,true);                          // epoca nuova: le altre postazioni adottano
-    alert(`Ripristinati ${S.rows.length} job.\nLe altre postazioni si allineeranno entro un minuto.`);
-    renderCfg();
-  }catch(e){ alert('Ripristino non riuscito: '+e.message) }
-}
-/** Un backup al giorno, al primo allineamento riuscito. */
-function dailyBackupCheck(){
-  const oggi=iso(new Date());
-  try{ if(localStorage.getItem('planciaLastBackup')===oggi)return; }catch(e){}
-  makeBackup('giornaliero').then(ok=>{ if(ok){ try{localStorage.setItem('planciaLastBackup',oggi)}catch(e){} } });
+    const t=await leggiFile(name); if(!t)throw new Error('il backup non c\'è più');
+    const p=interpreta(t);
+    if(!await makeBackup('ripristino'))throw new Error('non riesco a salvare prima lo stato attuale');
+    applyImport(p.s);
+    toast(`Ripristinati ${S.rows.length} job`);
+  }catch(e){ alert('Ripristino non riuscito: '+humanErr(e)) }
 }
 
-/* Su cartella di rete aziendale la scrittura è immediata e non c'è nessun servizio
-   di sincronizzazione in mezzo: si può rileggere ogni pochi secondi. Su OneDrive o
-   SharePoint conviene rallentare, perché il file impiega comunque decine di secondi
-   ad arrivare e interrogarlo più spesso serve solo a occupare la rete. */
-const POLLDEF={rete:5,cloud:15};
-const pollMs=()=>Math.max(2,S.cfg.pollSec||POLLDEF[S.cfg.netKind]||5)*1000;
-/* In avaria si riprova più fitto: la condivisione di rete cade e torna, e
-   l'attesa fra una caduta e il rientro dev'essere di secondi, non di minuti. */
-let pollAttuale=0;
-function startPolling(){
-  const ms=syncErr?Math.min(pollMs(),3000):pollMs();
-  if(pollTimer&&pollAttuale===ms)return;
-  clearInterval(pollTimer); pollAttuale=ms;
-  pollTimer=setInterval(()=>syncNow(heartbeatDue()),ms);
-}
-let lastPush=0, lastHash='', eraInErrore=false;
-const heartbeatDue=()=>Date.now()-lastPush>120000;      // battito ogni 2 minuti: segnala che sei attivo
-function queuePush(){ clearTimeout(pushTimer); pushTimer=setTimeout(()=>syncNow(true),2000) }
-const pushNow=()=>syncNow(true);
-
-/* ---- CHI È ALLINEATO CON CHI ----------------------------------------------
-   Incrocia tre informazioni che da sole non bastano: quando una postazione ha
-   scritto, quando ha letto me, e che impronta aveva. Solo l'incrocio distingue
-   «sta arrivando» da «non mi sta leggendo», che è la differenza fra aspettare
-   trenta secondi e andare a sistemare quel PC. */
-const STALLO=5*60*1000;
-function statoPostazioni(){
-  const mio=stateHash(), ora=Date.now(), miaEp=S.cfg.epoch||0;
-  return peers.filter(p=>p&&p.id).map(p=>{
-    const at=p.at||0, ferma=ora-at;
-    const attiva=ferma<STALLO;
-    const miLegge=(p.seen||{})[DEV.id]||0;
-    /* Ha letto una versione del mio file vecchia di più di cinque minuti
-       rispetto all'ultima che ho scritto: non mi sta leggendo. */
-    const cieca=!!lastPush&&(lastPush-miLegge)>STALLO;
-    const allineata=!!p.hash&&p.hash===mio;
-    const epocaIndietro=epocaViva(miaEp)&&(p.epoch||0)<miaEp;
-    return {id:p.id,name:p.name||p.id,at,ferma,attiva,miLegge,cieca,allineata,
-      hash:p.hash||'',epocaIndietro,
-      stato: !attiva?'inattiva' : epocaIndietro?'ignorata' : cieca?'cieca'
-            : allineata?'allineata' : 'incorso'};
-  });
-}
-const postazioniRotte=()=>statoPostazioni().filter(p=>p.stato==='cieca'||p.stato==='ignorata');
-
-function snapshot(){
-  ensureT();
-  return {v:3,device:{id:DEV.id,name:DEV.name,at:Date.now(),
-      hash:stateHash(),                 // com'è la mia plancia in questo istante
-      seen:mySeen,                      // quando ho letto per l'ultima volta ciascun altro
-      epoch:S.cfg.epoch||0},
-    cfg:S.cfg,weights:S.weights,labels:S.labels,piazzole:S.piazzole,famiglie:S.famiglie,owners:S.owners,causali:S.causali,layout:S.layout,devs:S.devs,
-    rows:S.rows,jobLog:S.jobLog,archive:S.archive,settimane:S.settimane,T:S.T};
-}
-/* OneDrive può tenere il file bloccato (sincronizzazione in corso) o non averlo
-   scaricato in locale. Non è un errore definitivo: riprovo, e se serve ricreo il file. */
-let pending=false, lockErr=false;
-const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
-async function writeMine(){
-  const data=JSON.stringify(snapshot());
-  let last=null;
-  for(let k=0;k<3;k++){
-    try{
-      const fh=await dir.getFileHandle(myFile(),{create:true});
-      const w=await fh.createWritable({keepExistingData:false});
-      await w.write(data); await w.close();
-      pending=false; lockErr=false; lastPush=Date.now();
-      try{ localStorage.setItem(PUBKEY,dir.name) }catch(_){}
-      return true;
-    }catch(e){
-      last=e;
-      /* Niente più "cancello e ricreo": su SharePoint la cancellazione arriva agli altri
-         PC anche se la riscrittura poi fallisce, e il mio file sparisce davvero. */
-      await sleepMs([700,2200,0][k]);
-    }
-  }
-  pending=true; throw last;
-}
-function humanErr(e){
-  const m=String((e&&e.message)||e);
-  if(/underlying filesystem|NoModificationAllowed|NotReadable/i.test(m)) { lockErr=true;
-    return S.cfg.netKind==='rete'
-      ? 'la condivisione di rete non risponde o il file è aperto da un altro programma'
-      : 'OneDrive tiene il file bloccato o non lo ha scaricato in locale'; }
-  if(/NotAllowed|not allowed|permission/i.test(m)) return 'permesso da riconfermare';
-  if(/NotFound|Abort|network/i.test(m)) return 'cartella non più raggiungibile';
-  return m;
-}
-async function syncNow(push){
-  if(!dir||busy)return; busy=true;
-  const others=[]; conflicts=[];
-  try{
-    for await(const [name,h] of dir.entries()){
-      if(!/^plancia_.+\.json$/i.test(name))continue;
-      if(isConflict(name)){ conflicts.push(name); continue }
-      if(name===myFile())continue;
-      try{ const p=JSON.parse(await (await h.getFile()).text());
-        others.push(p); notaLettura((p.device||{}).id,(p.device||{}).at); }catch(e){}
-    }
-    others.sort((a,b)=>((a.device||{}).at||0)-((b.device||{}).at||0));
-    others.forEach(o=>mergeInto(S,o));
-    peers=others.map(o=>o.device).filter(Boolean);
-    /* Ogni postazione lascia la propria impronta nella parte finale della marcatura:
-       memorizzo la corrispondenza per poter risalire a chi ha scritto un campo. */
-    let nuovi=false;
-    S.devs=S.devs||{};
-    [{id:DEV.id,name:DEV.name},...peers].forEach(d=>{ if(!d||!d.id)return;
-      const k=String(devSalt(d.id)); if(S.devs[k]!==(d.name||d.id)){ S.devs[k]=d.name||d.id; nuovi=true } });
-    if(nuovi)touchSc('devs');
-    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}   // i dati sono comunque al sicuro qui
-    lastSync=Date.now();
-    if(syncErr){ syncErr=''; eraInErrore=true }
-    /* Se la fusione ha cambiato qualcosa, ripubblico subito: altrimenti le altre
-       postazioni continuerebbero a leggere la mia impronta vecchia e si
-       vedrebbero disallineate pur avendo già gli stessi dati. */
-    const h=stateHash();
-    if(h!==lastHash){ lastHash=h; pending=true }
-    if(push||pending) await writeMine();
-    if(eraInErrore&&!syncErr){ eraInErrore=false; toast('Cartella condivisa di nuovo raggiungibile') }
-    dailyBackupCheck();
-  }catch(e){ syncErr=humanErr(e) }
-  busy=false;
-  startPolling();                 // in avaria il ritmo si infittisce, al rientro torna normale
-  safeRender();
-}
-/* Non ridisegno mentre stai scrivendo in un campo o hai una tendina aperta. */
-function safeRender(){
-  syncBadgeUpdate();
-  const a=document.activeElement;
-  if(pickerEl||(a&&/INPUT|SELECT|TEXTAREA/.test(a.tagName)&&a.closest&&a.closest('#board')))return;
-  if(vistaCorrente==='map')renderMap();
-  else if(viewBoard.style.display!=='none')render();
-  else if(unlocked)renderAdmin();
-}
-/** Avviso grande, fuori da Admin: se la sincronizzazione è ferma bisogna
- *  accorgersene subito, non scoprirlo dopo giorni di dati non condivisi. */
+/** Avviso grande, fuori da Admin: se i dati a schermo possono non essere quelli
+ *  condivisi bisogna accorgersene subito. */
 function avvisoSync(){
   const el=document.getElementById('avvisoSync'); if(!el)return;
-  if(!dir){ el.innerHTML=''; return }
-  const min=lastSync?Math.round((Date.now()-lastSync)/60000):999;
-  let msg='',azione='',grave=false;
-  if(syncErr==='permesso da riconfermare'){
-    grave=true; msg='🔒 <b>Sincronizzazione ferma:</b> il browser ha perso il permesso sulla cartella condivisa. '
-      +'Da quando è successo, le tue modifiche <b>non arrivano agli altri PC</b> e i loro non arrivano a te.';
-    azione='<button class="btn primary" onclick="folderGrant()">Riconferma il permesso</button>';
-  }else if(syncErr){
-    grave=true; msg='⚠ <b>Sincronizzazione ferma:</b> '+esc(syncErr)+'. Le modifiche restano su questo PC.';
-    azione='<button class="btn primary" onclick="pushNow()">Riprova adesso</button>';
-  }else if(min>10){
-    grave=true; msg=`⏱ <b>Nessun allineamento da ${min} minuti.</b> Di norma avviene ogni ${Math.round(pollMs()/1000)} secondi.`;
-    azione='<button class="btn primary" onclick="pushNow()">Allinea adesso</button>';
-  }else{
-    /* Il caso peggiore non è l'errore: è la postazione che lavora convinta di
-       essere collegata mentre nessuno la legge o lei non legge nessuno. Non
-       produce nessun messaggio di errore, quindi va cercato e detto a voce alta. */
-    const rotte=postazioniRotte();
-    if(rotte.length){
-      grave=true;
-      const cieche=rotte.filter(p=>p.stato==='cieca'), ign=rotte.filter(p=>p.stato==='ignorata');
-      msg='🔀 <b>Postazioni disallineate.</b> '
-        +(cieche.length?`${cieche.map(p=>esc(p.name)).join(', ')} ${cieche.length>1?'stanno lavorando':'sta lavorando'} `
-          +'ma <b>non legge i dati di questo PC</b>: probabilmente là la cartella collegata è un\'altra, o il permesso del browser è scaduto. ':'')
-        +(ign.length?`Questo PC <b>sta ignorando</b> ${ign.map(p=>esc(p.name)).join(', ')} per via di un ripristino recente. `:'');
-      azione='<button class="btn primary" onclick="setView(\'admin\')">Vedi quali</button>';
-    }else if(pending){
-      msg='⏳ Modifiche non ancora inviate agli altri PC.';
-      azione='<button class="btn sm" onclick="pushNow()">Invia</button>';
-    }
+  let msg='',azioni='',grave=true;
+  const b=(t,f,c)=>`<button class="btn ${c||''}" onclick="${f}">${t}</button>`;
+  if(!dir){ el.innerHTML=''; allineaTabella(); return }
+  if(stato==='permesso'){
+    msg='📂 <b>I dati a schermo potrebbero non essere aggiornati.</b> Il browser chiede conferma per aprire la cartella condivisa.';
+    azioni=b('Carica dalla cartella','folderGrant()','primary');
+  }else if(stato==='conflitto'){
+    msg=`⚠ <b>Il file condiviso è cambiato mentre modificavi qui.</b> Non ho sovrascritto niente.<br>
+      Nella cartella: ${altro.n} job, salvato da <b>${esc(altro.da||'?')}</b> il ${quando(altro.ts)}. Su questo PC: ${S.rows.length} job. Quale versione tieni?`;
+    azioni=b('Quella della cartella',"risolvi('file')",'primary')+b('Quella di questo PC',"risolvi('mio')",'danger');
+  }else if(stato==='manca'){
+    msg=vecchi.length&&!BASE.f?'🆕 <b>La cartella contiene solo i file della versione precedente.</b> Crea il nuovo file condiviso dal PC con i dati corretti.'
+      :'⚠ <b>Il file condiviso non è più nella cartella.</b> Se è stato spostato, rimettilo al suo posto e premi Aggiorna.';
+    azioni=(BASE.f?b('Aggiorna','folderGrant()','primary'):'')
+      +b(vuota(S)?'Carica l\'ultimo salvataggio':`Crea il file da questo PC (${S.rows.length} job)`,'creaFile()',BASE.f?'':'primary');
+  }else if(stato==='errore'){
+    msg='⚠ <b>Cartella condivisa:</b> '+esc(errore)+'.'+(pending?' Le modifiche sono salvate solo su questo PC.':'');
+    azioni=b('Riprova','folderGrant()','primary');
+  }else if(letto&&iso(letto)!==iso(new Date())){
+    grave=false; msg=`⏱ Dati caricati il <b>${quando(letto)}</b>.`; azioni=b('Aggiorna','folderGrant()','primary');
   }
-  el.innerHTML=msg?`<div class="syncAv${grave?' grave':''}">${msg}${azione}
-    <button class="btn sm" onclick="setView('admin')">Diagnostica</button></div>`:'';
+  el.innerHTML=msg?`<div class="syncAv${grave?' grave':''}"><span>${msg}</span>${azioni}</div>`:'';
+  allineaTabella();                          // l'avviso toglie spazio alla tabella
 }
 function syncBadgeUpdate(){
   avvisoSync();
   const b=document.getElementById('syncBadge'); if(!b)return;
   if(!dir){ b.innerHTML=''; return }
-  const st=statoPostazioni(), att=st.filter(p=>p.attiva), rotte=st.filter(p=>p.stato==='cieca'||p.stato==='ignorata');
-  const all=att.filter(p=>p.stato==='allineata').length;
-  const cls=syncErr?'err':rotte.length?'err':pending?'wait':'on';
-  let txt;
-  if(syncErr)txt='scrittura bloccata';
-  else if(rotte.length)txt=rotte.length+' postazione/i disallineata/e';
-  else if(att.length)txt=`${all+1}/${att.length+1} postazioni allineate`;
-  else txt=pending?'invio in attesa':'cartella collegata';
-  b.innerHTML=`<span class="syncdot ${cls}"></span>`+txt;
-  b.title=syncErr||(rotte.length?rotte.map(p=>p.name+': '+(p.stato==='cieca'?'non legge questo PC':'ignorata per epoca')).join(' · ')
-    :`Impronta dati ${stateHash()} · riletture ogni ${Math.round(pollMs()/1000)} s`);
+  const cls=stato!=='ok'?'err':pending?'wait':'on';
+  const txt=stato!=='ok'?'non allineata':pending?'salvataggio…':letto?'caricata '+quando(letto).slice(-5):'caricamento…';
+  b.innerHTML=`<span class="syncdot ${cls}"></span>${txt} <button class="btn sm" onclick="folderGrant()" title="Ricarica dalla cartella condivisa">⟲ Aggiorna</button>`;
+  b.title=info&&info.ts?`Ultimo salvataggio: ${info.da||'?'}, ${quando(info.ts)}`:'Cartella condivisa';
+}
+/** Scheda di Admin. Si ridisegna da sola, senza toccare i campi in cui si sta scrivendo. */
+function aggiornaScheda(){ const el=document.getElementById('cartellaBox'); if(el)el.innerHTML=schedaCartella() }
+function schedaCartella(){
+  const et={ok:'✓ Cartella «'+esc(dirName)+'» · '+(info&&info.ts?`ultimo salvataggio di <b>${esc(info.da||'?')}</b>, ${quando(info.ts)}`:'nessun salvataggio ancora'),
+    permesso:'⚠ Cartella «'+esc(dirName)+'»: serve la conferma del browser',
+    errore:'⚠ '+esc(errore), manca:'⚠ Il file condiviso non è nella cartella', conflitto:'⚠ Due versioni diverse: scegli quale tenere nell\'avviso in alto'};
+  return `<div class="fstate ${dir?(stato==='ok'?'ok':'warn'):''}">${dir?et[stato]:'Nessuna cartella collegata — i dati restano solo su questo PC'}</div>
+    ${dir&&pending?'<div class="fstate warn" style="margin-top:8px">⏳ Modifiche non ancora nella cartella: sono salvate su questo PC.</div>':''}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+      ${dir?'<button class="btn primary" onclick="folderGrant()">⟲ Aggiorna dalla cartella</button>':''}
+      <button class="btn ${dir?'':'primary'}" onclick="folderLink()">${dir?'Cambia cartella':'🔗 Collega la cartella condivisa'}</button>
+      ${dir?'<button class="btn danger" onclick="folderUnlink()">Scollega</button>':''}
+    </div>
+    ${dir?`<h3 style="margin-top:18px">🛟 Backup</h3>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn" onclick="makeBackup('manuale').then(ok=>{aggiornaScheda();toast(ok?'Backup creato':'Backup non riuscito')})">＋ Crea backup adesso</button></div>
+      ${backups.length?`<table class="stat"><tbody>${backups.map(n=>`<tr><td>${esc(bkLabel(n))}</td>
+        <td class="num" style="width:1%"><button class="btn sm" onclick="restoreBackup('${esc(n)}')">Ripristina</button></td></tr>`).join('')}</tbody></table>`
+      :'<div class="fstate">Nessun backup ancora. Il primo nasce alla prima modifica del giorno.</div>'}
+      <div class="note-box">Ogni giorno, prima della prima modifica, viene copiato il file com'era. Restano le <b>${BKMAX} copie più recenti</b>.</div>`:''}`;
 }
 
 /* ============================================================
@@ -1602,7 +1321,7 @@ function render(){
   tbody.innerHTML=html||`<tr><td colspan="99" style="padding:34px;text-align:center;color:var(--txt2);line-height:1.9">${
     vuotaDavvero
       ? `<b style="color:var(--txt);font-size:14px">Plancia vuota</b><br>Aggiungi il primo job con <b>+ Nuova riga</b> in alto a destra.<br>`
-        +`<span style="font-size:11.5px">Se questa plancia esiste già su un altro PC, collega la stessa cartella condivisa da Admin: i dati arrivano da soli.</span>`
+        +`<span style="font-size:11.5px">Se questa plancia esiste già su un altro PC, collega la stessa cartella condivisa da Admin: i dati si caricano da lì.</span>`
       : vista==='archiviati'?'Nessun job archiviato. Usa 📥 sulla riga, oppure «Archivia i chiusi» per farlo in blocco.'
       : 'Nessuna riga corrisponde ai filtri.'}</td></tr>`;
   renderKpis();
@@ -1615,7 +1334,7 @@ function allineaTabella(){
   try{
     const alt=el=>{const e=document.getElementById(el);return (e&&e.offsetHeight)||0};
     const h=document.querySelector&&document.querySelector('header');
-    const sopra=((h&&h.offsetHeight)||57)+alt('kpis')+alt('avvisoVista')+
+    const sopra=((h&&h.offsetHeight)||57)+alt('kpis')+alt('avvisoSync')+alt('avvisoVista')+
       ((document.querySelector&&document.querySelector('#viewBoard .toolbar')||{}).offsetHeight||0)+30;
     const wk=document.getElementById('thWeeks');
     const hw=(wk&&wk.offsetHeight)||25;
@@ -1788,7 +1507,7 @@ function toggleOwner(ri,name){
   const k=cur.indexOf(name);
   if(k>=0)cur.splice(k,1); else cur.push(name);
   r.owners=cur; r.owner=cur.join(', ');          // owner resta allineato per esportazioni e file vecchi
-  touchRow(r.id,'owners','owner');
+
   save(); ownerPickerBody(ri); render();
 }
 function ownerPickerBody(ri){
@@ -1800,7 +1519,7 @@ function ownerPickerBody(ri){
     (sel.length?`<button class="pk dim" onclick="clearOwners(${ri})">Togli tutti</button>`:'')+
     `<button class="pk back" onclick="closePicker()">Chiudi</button>`;
 }
-function clearOwners(ri){ const r=S.rows[ri]; r.owners=[]; r.owner=''; touchRow(r.id,'owners','owner'); save(); ownerPickerBody(ri); render(); }
+function clearOwners(ri){ const r=S.rows[ri]; r.owners=[]; r.owner=''; save(); ownerPickerBody(ri); render(); }
 const MESIB=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const dataBreve=i=>{const d=slotDate(i);return DAYNAMES[(d.getDay()+6)%7].slice(0,3)+' '+d.getDate()+' '+MESIB[d.getMonth()]};
 function calPick(ri,campo,i){ closePicker(); if(campo==='start')setStart(ri,i); else setDeadline(ri,i); }
@@ -1834,9 +1553,9 @@ function setDeadline(ri,v){
      e un job già consegnato sembrerebbe ancora aperto. */
   const c0=calc(r);
   const giaConsegnato=c0.delivered, daFermo=c0.inFermo;
-  r.deadline=v; touchRow(r.id,'deadline');
-  if((r.start??0)>v){ r.start=v; touchRow(r.id,'start') }
-  if(!base){ r.dlBase=nuova; touchRow(r.id,'dlBase'); after(ri); return }
+  r.deadline=v;
+  if((r.start??0)>v){ r.start=v; }
+  if(!base){ r.dlBase=nuova; after(ri); return }
   if(nuova>base && !giaConsegnato){
     const oggi=iso(today());
     const voce={da:base,a:nuova,il:oggi,motivo:'',
@@ -1846,12 +1565,12 @@ function setDeadline(ri,v){
        non una promessa mancata. Resta tracciata, ma fuori dal conteggio. */
     if(daFermo){
       voce.fermo=1; voce.motivo='Ripresa dopo fermo';
-      r.dlRip=(r.dlRip||[]).concat([voce]); touchRow(r.id,'dlRip'); after(ri);
+      r.dlRip=(r.dlRip||[]).concat([voce]); after(ri);
       toast('Nuova data dopo il fermo — non conta come ripianificazione');
       return;
     }
     r.dlRip=(r.dlRip||[]).concat([voce]);
-    touchRow(r.id,'dlRip'); after(ri); chiediMotivoRip(ri); return;
+ after(ri); chiediMotivoRip(ri); return;
   }
   after(ri);
 }
@@ -1870,7 +1589,7 @@ function chiediMotivoRip(ri){
 function motivoRip(ri,ci){
   const r=S.rows[ri], l=r.dlRip||[];
   if(l.length)l[l.length-1].motivo = ci<0?'':S.causali[ci];
-  touchRow(r.id,'dlRip'); closePicker(); save(); refresh();
+ closePicker(); save(); refresh();
   toast(`Ripianificazione registrata: ${ripDi(r)+1}ª data di consegna`);
 }
 let calW0=0, calRi=0, calCampo='start';
@@ -1957,7 +1676,7 @@ function setDay(ri,i,st,cause){
   r.days[i]=st;
   if(!r.cause)r.cause=[];
   r.cause[i] = CONCAUSALE.includes(st) ? (cause??'') : '';
-  touchRow(r.id,'d'+i,'c'+i);
+
   after(ri);
 }
 /* Stati che pretendono una causale: le due anomalie e il fermo. Di un fermo
@@ -2011,15 +1730,15 @@ function closePicker(){ if(pickerEl){pickerEl.remove();pickerEl=null;pickerAncho
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closePicker()});
 function upd(ri,f,v){
   const r=S.rows[ri];
-  r[f]=v; touchRow(r.id,f);
+  r[f]=v;
   if(f==='deadline')return setDeadline(ri,v);
   after(ri);
 }
 /** L'inizio non può stare dopo la consegna: se lo supera, sposto la consegna. */
 function setStart(ri,v){
   const r=S.rows[ri];
-  r.start=v; touchRow(r.id,'start');
-  if(v>(r.deadline??0)){ r.deadline=v; touchRow(r.id,'deadline') }
+  r.start=v;
+  if(v>(r.deadline??0)){ r.deadline=v; }
   after(ri);
 }
 function after(ri){checkClosure(S.rows[ri]);save();refresh()}
@@ -2049,10 +1768,10 @@ function checkClosure(r,silenzioso){
     r.closedAt=t;
     S.jobLog.push({rid:r.id,job:r.job||'—',owner:ownerLabel(r)||'—',owners:ownersOf(r).slice(),piazzola:r.piazzola||'—',famiglia:r.famiglia||'—',
       dl:c.dlDate,dlBase:r.dlBase||c.dlDate,rip:ripDi(r),closed:t,onTime,delay,esito:c.esito,pct:+c.pct.toFixed(1),
-      lieve:c.lieve,grave:c.grave,persi:+c.persi.toFixed(2),t:nowT()});
+      lieve:c.lieve,grave:c.grave,persi:+c.persi.toFixed(2)});
   }else{
     Object.assign(prev,{esito:c.esito,rip:ripDi(r),dlBase:r.dlBase||prev.dlBase,pct:+c.pct.toFixed(1),lieve:c.lieve,grave:c.grave,persi:+c.persi.toFixed(2),
-      owner:ownerLabel(r)||'—',owners:ownersOf(r).slice(),t:nowT()});
+      owner:ownerLabel(r)||'—',owners:ownersOf(r).slice()});
   }
 
   if(before===c.esito) return;                           // nessun cambio reale di esito: niente da annunciare
@@ -2101,29 +1820,20 @@ function dropRow(e,ri){
   S.rows.splice(Math.max(0,Math.min(to,S.rows.length)),0,moved);
   renumber(); dragEnd(); save(); render();
 }
-/** Rinumera tutte le righe e marca l'ordine: così il nuovo ordine viaggia verso le altre postazioni. */
-function renumber(){ S.rows.forEach((r,i)=>{ if(r.ord!==i){ r.ord=i; touchRow(r.id,'ord') } }) }
-/* Una sola marcatura per tutta la riga: 49 chiamate separate spingevano
-   l'orologio logico ~50 ms avanti rispetto all'ora vera, e due postazioni
-   finivano a decidere per impronta invece che per ordine reale. */
-function stampRow(r){
-  const f=['piazzola','job','famiglia','owner','owners','start','deadline','dlBase','dlRip','note','ord','arch','_new'];
-  for(let i=0;i<48;i++)f.push('d'+i,'c'+i);
-  touchRow(r.id,...f);
-}
+/** Rinumera tutte le righe secondo l'ordine attuale. */
+function renumber(){ S.rows.forEach((r,i)=>{ r.ord=i }) }
 function addRow(){
   setView('board'); fVista.value='attivi';
   const r={id:'r'+uid(),piazzola:'',job:'',famiglia:'',owner:'',owners:[],start:0,deadline:S.cfg.daysPerWeek-1,days:[],cause:[],note:'',ord:nextOrd(),arch:0};
-  S.rows.push(r); stampRow(r); save(); render(); window.scrollTo(0,document.body.scrollHeight);
+  S.rows.push(r); save(); render(); window.scrollTo(0,document.body.scrollHeight);
 }
 function dupRow(ri){
   const c=JSON.parse(JSON.stringify(S.rows[ri]));
   c.id='r'+uid(); delete c.closedAt; c.ord=(S.rows[ri].ord??ri)+0.5;
-  S.rows.splice(ri+1,0,c); stampRow(c); S.rows.sort((x,y)=>(x.ord??0)-(y.ord??0)); save(); refresh();
+  S.rows.splice(ri+1,0,c); S.rows.sort((x,y)=>(x.ord??0)-(y.ord??0)); save(); refresh();
 }
 function delRow(ri){
   if(!confirm('Eliminare la riga '+(S.rows[ri].job||'')+' ?\nPer toglierla dalla plancia conservandola usa invece Archivia.'))return;
-  touchRow(S.rows[ri].id,'_del');            // lapide: impedisce che le altre postazioni la ripropongano
   S.rows.splice(ri,1); save(); refresh();
 }
 
@@ -2132,8 +1842,8 @@ function delRow(ri){
  *  registrato come completato nello storico e nelle statistiche. */
 function archRow(ri,on){
   const r=S.rows[ri];
-  r.arch = on ? nowT() : 0;
-  touchRow(r.id,'arch');
+  r.arch = on ? Date.now() : 0;
+
   checkClosure(r,true);                       // apre o chiude la voce di storico, senza festeggiamenti
   save(); refresh();
   if(on)toast(`Job ${r.job||''} archiviato e contato come completato`);
@@ -2143,7 +1853,7 @@ function archDone(){
   const done=S.rows.filter(r=>!r.arch&&calc(r).delivered);
   if(!done.length)return alert('Nessun job completato da archiviare.');
   if(!confirm(`Archiviare ${done.length} job completato/i?\nSpariscono da plancia e pianta, e restano nello storico.`))return;
-  done.forEach(r=>{r.arch=nowT();touchRow(r.id,'arch');checkClosure(r,true)});
+  done.forEach(r=>{r.arch=Date.now();checkClosure(r,true)});
   save(); refresh(); toast(`${done.length} job archiviati`);
 }
 
@@ -2682,20 +2392,12 @@ function renderCfg(){
     <div class="note-box">In Performance puoi raggruppare le statistiche per famiglia: scopri quale tipologia
       di prodotto genera più ritardi e giornate perse.</div></div>
 
-  <div class="card full"><h3>🩺 Diagnostica sincronizzazione</h3>
-    <p class="hint">Perché questo PC non vede i dati degli altri, o viceversa.</p>
-    <button class="btn primary" onclick="diagnostica()">Esegui controllo</button>
-    <div id="esitoDiag" style="margin-top:10px"></div>
-  </div>
-
   <div class="card full"><h3>🔎 Indagine su un job</h3>
-    <p class="hint">Da dove arriva una riga, chi l'ha scritta e quando. Utile quando compare qualcosa che nessuno ricorda di aver inserito.</p>
+    <p class="hint">Trova tutte le tracce di un job e spiega dove si vede e perché.</p>
     <div class="addrow"><input id="cercaJob" placeholder="Numero job, es. 9232" onkeydown="if(event.key==='Enter')indaga()">
       <button class="btn primary" onclick="indaga()">Cerca</button>
-      <button class="btn" onclick="cercaOvunque()" title="Cerca in ogni campo e sulle altre postazioni">🔬 Cerca ovunque</button></div>
+      <button class="btn" onclick="cercaOvunque()" title="Cerca in ogni campo">🔬 Cerca ovunque</button></div>
     <div id="esitoIndagine"></div><div id="esitoProfondo"></div>
-    <div class="note-box">La postazione che ha scritto un campo è ricavata dall'impronta contenuta nella marcatura oraria.
-      Le postazioni che non hanno ancora scambiato dati con questa compaiono come «sconosciuta».</div>
   </div>
 
   <div class="card"><h3>Causali di anomalia</h3>
@@ -2757,120 +2459,20 @@ function renderCfg(){
     <button class="btn primary" style="margin-top:12px" onclick="testShip()">▶ Prova l'animazione</button>
   </div>
 
-  <div class="card full"><h3>🔄 Cartella condivisa &amp; postazioni</h3>
-    <p class="hint">Ogni PC scrive solo il proprio file. Nessuno sovrascrive quello di un altro, quindi OneDrive non ha nulla da mettere in conflitto.</p>
-    <div class="fstate ${dir&&!syncErr?'ok':syncErr?'warn':''}">${
-      !dir ? 'Nessuna cartella collegata — i dati restano solo su questo PC'
-      : syncErr==='permesso da riconfermare' ? '⚠ Cartella «'+esc(dirName)+'»: serve riconfermare il permesso'
-      : syncErr ? '⚠ Lettura OK · scrittura bloccata: '+esc(syncErr)
-      : '✓ Cartella «'+esc(dirName)+'» · ultimo allineamento '+(lastSync?new Date(lastSync).toLocaleTimeString('it-IT').slice(0,5):'—')}</div>
-    ${pending?`<div class="fstate warn" style="margin-top:8px">⏳ Modifiche non ancora inviate agli altri PC — sono comunque salvate su questo computer e verranno inviate al primo tentativo riuscito. <b>Non chiudere senza fare un Backup JSON</b> se l'errore persiste.</div>`:''}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      ${syncErr==='permesso da riconfermare'?'<button class="btn primary" onclick="folderGrant()">Riconferma permesso</button>':''}
-      <button class="btn ${dir?'':'primary'}" onclick="folderLink()">${dir?'Cambia cartella':'🔗 Collega la cartella condivisa'}</button>
-      ${dir?'<button class="btn primary" onclick="pushNow()">⟲ Riprova adesso</button><button class="btn danger" onclick="folderRebuild()">🧹 Ricostruisci cartella</button><button class="btn danger" onclick="folderUnlink()">Scollega</button>':''}
-    </div>
-    ${dir?`<div class="note-box" style="border-left-color:var(--lieve)">
-      <b>🧹 Ricostruisci cartella</b> elimina i file di tutte le postazioni e ripubblica solo la plancia di
-      <b>questo</b> PC. Usalo una sola volta, dalla postazione con i dati corretti, quando devi ripartire pulito
-      (per esempio dopo un aggiornamento). Gli altri PC, riaprendo, scaricano questa versione senza sovrascriverla.
-    </div>`:''}
-    ${lockErr?`<div class="note-box" style="border-left-color:var(--grave)">
-      <b>Come sbloccare la scrittura su OneDrive</b> — nell'ordine, il primo che funziona basta:
-      <ol style="margin:7px 0 0 16px;padding:0;line-height:1.9">
-        <li><b>Esplora file → tasto destro sulla cartella condivisa → «Mantieni sempre su questo dispositivo».</b>
-            È la causa nel 90% dei casi: il file è un segnaposto in cloud e Chrome non può scriverci.</li>
-        <li>Attendi che l'icona di OneDrive smetta di girare, poi premi <b>Riprova adesso</b>: durante il caricamento il file resta bloccato.</li>
-        <li>Verifica che la cartella non sia in <b>sola lettura</b>: se te l'ha condivisa un collega, serve il permesso di modifica, non solo di visualizzazione.</li>
-        <li>Se la cartella è su <b>SharePoint</b> aperta via browser, non funziona: serve la cartella <b>sincronizzata in locale</b> (pulsante «Sincronizza» in SharePoint).</li>
-        <li>Chiudi eventuali antivirus con protezione cartelle («Accesso alle cartelle controllato» di Windows Defender blocca proprio questa operazione).</li>
-      </ol>
-      Nel frattempo <b>non stai perdendo niente</b>: i dati restano su questo PC e vengono inviati appena la scrittura torna possibile.
-    </div>`:''}
+  <div class="card full"><h3>🔄 Cartella condivisa</h3>
+    <p class="hint">Un solo file per tutto il reparto, <code>${FILE}</code>: si carica all'apertura e si salva a ogni modifica.</p>
+    <div id="cartellaBox">${schedaCartella()}</div>
     <div class="field" style="margin-top:14px"><label>Nome di questa postazione</label>
       <input value="${esc(DEV.name)}" onchange="setDeviceName(this.value)" placeholder="Es. PC Capoturno"></div>
-    ${dir?(()=>{const st=statoPostazioni(),oraH=stateHash();
-      const quando=t=>t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'mai';
-      const badge={allineata:'<span class="tag ontrack">ALLINEATA</span>',
-        incorso:'<span class="tag miss">in arrivo</span>',
-        cieca:'<span class="tag late">NON MI LEGGE</span>',
-        ignorata:'<span class="tag late">IGNORATA</span>',
-        inattiva:'<span class="tag">spenta</span>'};
-      return `<table class="stat" style="margin-top:6px"><thead><tr><th>Postazione</th>
-        <th class="num">Ha scritto</th><th class="num">Mi ha letto</th><th class="num">Impronta</th><th class="num">Stato</th></tr></thead><tbody>
-      <tr><td><b>${esc(DEV.name)}</b> <span style="color:var(--txt2)">(questa)</span></td>
-          <td class="num">${lastPush?new Date(lastPush).toLocaleTimeString('it-IT').slice(0,5):'—'}</td>
-          <td class="num">—</td><td class="num"><code>${oraH}</code></td>
-          <td class="num"><span class="tag ontrack">ATTIVA</span></td></tr>
-      ${st.map(p=>`<tr><td><b>${esc(p.name)}</b></td>
-        <td class="num">${quando(p.at)}</td><td class="num">${quando(p.miLegge)}</td>
-        <td class="num"><code>${p.hash||'—'}</code></td>
-        <td class="num">${badge[p.stato]||''}</td></tr>`).join('')
-        ||'<tr><td colspan="5" style="color:var(--txt2)">Nessun\'altra postazione ha ancora scritto in questa cartella.</td></tr>'}
-      </tbody></table>
-      <div class="note-box"><b>Come si legge.</b> L'<b>impronta</b> riassume tutto il contenuto della plancia:
-        due postazioni con la stessa impronta hanno esattamente gli stessi dati, senza bisogno di controllare riga per riga.
-        «<b>Mi ha letto</b>» dice quando quel PC ha aperto per l'ultima volta il file di questo: se è fermo a ore fa
-        mentre lui continua a scrivere, <b>non sta leggendo questa cartella</b> — quasi sempre ha collegato una cartella
-        diversa, oppure là il browser ha perso il permesso. È la causa numero uno del «collego tutto ma vedo dati diversi».</div>`})():''}
-    ${conflicts.length?`<div class="note-box" style="border-left-color:var(--grave)"><b>⚠ ${conflicts.length} copia/e in conflitto rilevata/e</b><br>
-      ${conflicts.map(esc).join('<br>')}<br>Sono file creati da OneDrive: vengono ignorati. Cancellali dalla cartella per fare pulizia.</div>`:''}
-    <div class="field" style="margin-top:10px"><label>Tipo di cartella</label>
-      <select onchange="setNetKind(this.value)">
-        <option value="rete" ${S.cfg.netKind!=='cloud'?'selected':''}>Cartella di rete aziendale (\\\\server, unità mappata)</option>
-        <option value="cloud" ${S.cfg.netKind==='cloud'?'selected':''}>OneDrive / SharePoint sincronizzato</option>
-      </select></div>
-    <div class="field"><label>Rilettura ogni (secondi)</label>
-      <input type="number" min="2" max="120" value="${S.cfg.pollSec||POLLDEF[S.cfg.netKind]||5}"
-        onchange="setCfg('pollSec',Math.max(2,Math.min(120,+this.value||5)));startPolling();renderCfg()"></div>
-    <div class="note-box">
-      <b>Come funziona.</b> Ogni campo porta con sé l'istante dell'ultima modifica. Le postazioni si rileggono a vicenda
-      ogni ${Math.round(pollMs()/1000)} secondi e fondono cella per cella tenendo la versione più recente. Se due persone toccano celle diverse
-      — il caso normale — non si perde nulla. Se toccano la <b>stessa</b> cella entro pochi secondi, vince l'ultima.
-    </div>
-    ${S.cfg.netKind==='cloud'?`<div class="note-box" style="border-left-color:var(--lieve)">
-      <b>Su OneDrive metti in conto 5-60 secondi di ritardo</b> prima che una modifica arrivi agli altri PC, più le
-      copie in conflitto quando la riconciliazione fallisce. Se in azienda esiste una cartella di rete, spostare lì
-      la condivisione elimina entrambi i problemi: la scrittura diventa immediata e non c'è nessun servizio in mezzo.
-    </div>`:`<div class="note-box" style="border-left-color:var(--ok)">
-      <b>Su cartella di rete la scrittura è immediata</b> e non esistono copie in conflitto: quello che vedi qui è
-      quello che c'è sul server. Perché regga, però, tutti i PC devono aver collegato <b>esattamente la stessa cartella</b>
-      — stesso percorso, non una copia locale né una sottocartella. La tabella qui sopra lo verifica da sola.
-    </div>`}
-    <div class="note-box">
-      <b>Richiede Chrome o Edge su tutti i PC.</b> ${FSOK()?'':'<span style="color:var(--grave)">Questo browser non lo supporta.</span>'}
-      Il permesso sulla cartella va riconfermato dopo ogni riavvio del browser: quando succede, la plancia continua a
-      funzionare in locale e lo dice con la fascia rossa in alto, ma <b>fino alla riconferma nessuno scambia dati</b>.
-    </div>
-  </div>
-
-  <div class="card ${dir?'full':''}"><h3>🛟 Backup automatici</h3>
-    <p class="hint">${dir?'Snapshot datati nella cartella condivisa. Vengono creati da soli prima di ogni operazione che cancella o sostituisce dati, e una volta al giorno.'
-      :'Disponibili solo con la cartella condivisa collegata. Senza, usa Backup JSON manuale.'}</p>
-    ${dir?`<div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <button class="btn primary" onclick="makeBackup('manuale').then(renderCfg)">＋ Crea backup adesso</button>
-        <button class="btn" onclick="bkRun(loadBackups).then(renderCfg)">⟲ Aggiorna elenco</button>
-      </div>
-      ${backups.length?`<table class="stat"><thead><tr><th>Versione</th><th class="num" style="width:1%"></th></tr></thead><tbody>${
-        backups.map(n=>`<tr><td>${esc(bkLabel(n))}</td>
-          <td class="num"><button class="btn sm" onclick="restoreBackup('${esc(n)}')">Ripristina</button></td></tr>`).join('')
-      }</tbody></table>`
-      :'<div class="fstate">Nessun backup ancora presente. Ne verrà creato uno al primo allineamento di oggi.</div>'}
-      <div class="note-box">Vengono conservate le <b>${BKMAX} versioni più recenti</b>; le più vecchie si cancellano da sole.
-        Il ripristino sostituisce la plancia su <b>tutte</b> le postazioni, e salva prima lo stato attuale come ulteriore backup —
-        quindi anche un ripristino sbagliato è recuperabile.</div>`
-      :''}
+    <div class="note-box"><b>Come funziona.</b> Aprendo la plancia si carica l'ultimo salvataggio. Chi consulta non scrive niente.
+      Una plancia lasciata aperta resta ferma ai dati caricati: premi <b>⟲ Aggiorna</b> in alto per ricaricarli.
+      Se il file è cambiato mentre modificavi, non viene sovrascritto: ti viene chiesto quale versione tenere.</div>
+    <div class="note-box"><b>Richiede Chrome o Edge.</b> ${FSOK()?'':'<span style="color:var(--grave)">Questo browser non lo supporta.</span>'}
+      All'apertura il browser può chiedere conferma per la cartella: premi <b>Carica dalla cartella</b>.
+      Su OneDrive o SharePoint usa la cartella sincronizzata sul PC, con <b>«Mantieni sempre su questo dispositivo»</b>.</div>
   </div>
 
   <div class="card"><h3>Dati e storico</h3><p class="hint">Backup manuali ed esportazioni.</p>
-    ${(()=>{const ora=Date.now()*TSCALE,lim=ora+TOLLFUT*TSCALE;
-      let n=0; const cnt=o=>{for(const k in o){const v=o[k];
-        if(typeof v==='number'){if(v>lim)n++} else if(v&&typeof v==='object')cnt(v)}};
-      cnt(S.T||{}); S.rows.forEach(r=>{if(r.arch>lim)n++});
-      return n?`<div class="fstate warn">⚠ ${n} marcature orarie risultano nel futuro. Premi «Ripara marcature»:
-        finché restano, le modifiche fatte adesso possono essere annullate al primo allineamento.</div>
-        <button class="btn primary" style="margin:8px 0" onclick="const k=riparaFuturo(S);save();render();renderCfg();alert(k+' marcature riportate al presente.')">🛠 Ripara marcature</button>`
-        :'';})()}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button class="btn primary" onclick="exportJSON()">⭳ Backup JSON</button>
       <button class="btn" onclick="impFile.click()">⭱ Importa JSON</button>
@@ -2881,10 +2483,8 @@ function renderCfg(){
       <select onchange="setCfg('autoRotate',this.value==='1')">
         <option value="1" ${S.cfg.autoRotate?'selected':''}>Sì — allinea da sola all'apertura</option>
         <option value="0" ${!S.cfg.autoRotate?'selected':''}>No — solo manuale</option></select></div>
-    <div class="note-box"><b>Importa JSON</b> su plancia condivisa ti chiede se il backup deve
-      <b>sostituire ovunque</b> (diventa la versione ufficiale: le altre postazioni la adottano in blocco)
-      oppure solo <b>unirsi</b> ai dati esistenti. Senza «sostituisci», la sincronizzazione rimette in circolo
-      le righe che le altre postazioni hanno ancora nei propri file e sembra che l'importazione «aggiunga».</div>
+    <div class="note-box"><b>Importa JSON</b> sostituisce la plancia, anche nella cartella condivisa.
+      Prima viene salvato un backup dello stato attuale.</div>
     <div class="note-box"><b>Rotazione:</b> quando la settimana 1 è tutta passata viene archiviata (i giorni finiscono nello storico statistiche) e la plancia scorre avanti di 7 giorni, così le date non restano mai indietro.</div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn" onclick="rotateWeek()">⟳ Avanza di una settimana</button>
@@ -2901,19 +2501,8 @@ function renderCfg(){
   chips('chipsPiazzole','piazzole'); chips('chipsFamiglie','famiglie'); chips('chipsOwners','owners'); chips('chipsCausali','causali');
 }
 /* ============================================================
-   INDAGINE SU UN JOB — chi ha scritto cosa e quando
+   INDAGINE SU UN JOB — dove si trova e perché si vede
    ============================================================ */
-const CAMPI={piazzola:'Piazzola',job:'Numero job',famiglia:'Famiglia',owner:'Owner (testo)',
-  owners:'Responsabili',start:'Data inizio',deadline:'Data consegna',note:'Note',ord:'Posizione',
-  arch:'Archiviazione',_new:'Creazione',_del:'Eliminazione'};
-function chiHaScritto(ts){
-  if(!ts)return '—';
-  const k=String(Math.round(ts)%TSCALE);
-  if(String(Math.round(ts)%TSCALE)===String(SALT))return (DEV.name||'questa postazione')+' (questa)';
-  return (S.devs&&S.devs[k])||'postazione sconosciuta';
-}
-const quando=ts=>ts?new Date(tMs(ts)).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',year:'2-digit',hour:'2-digit',minute:'2-digit'}):'—';
-
 /* Confronto tollerante: ignora spazi, punti e trattini. "9 232" trova "9232". */
 const norm=x=>String(x||'').toLowerCase().replace(/[^a-z0-9]/g,'');
 let ultimaRicerca='';
@@ -2922,8 +2511,6 @@ function indaga(){
   const q=norm(grezza); ultimaRicerca=grezza;
   const box=document.getElementById('esitoIndagine');
   if(!q){ box.innerHTML='<div class="fstate">Scrivi un numero di job.</div>'; return }
-  ensureT();
-  const viste=new Set();
   let h='';
   const trovate=S.rows.filter(r=>norm(r.job).includes(q));
   /* riepilogo di ogni traccia, ovunque si trovi */
@@ -2942,7 +2529,7 @@ function indaga(){
       ${nArc?`<button class="btn danger" onclick="eliminaEventi('${esc(q)}')">🗑 Cancella ${nArc} evento/i</button>`:''}
       <button class="btn danger" onclick="eliminaTutto('${esc(q)}')"><b>💣 Elimina ogni traccia</b></button>
     </div>
-    <div class="note-box">L'eliminazione si propaga alle altre postazioni. Le chiusure cancellate escono anche
+    <div class="note-box">L'eliminazione vale per la plancia condivisa. Le chiusure cancellate escono anche
       da OTD, Pareto e scheda operatori: usale solo per ripulire dati sbagliati, non per nascondere ritardi.</div>`
      :'<div class="fstate">Nessun job con questo numero. Allargo la ricerca a tutti i campi…</div>'}
   </div>`;
@@ -2954,15 +2541,7 @@ function indaga(){
       è la spiegazione più comune di «l'ho archiviato ma è ancora lì».<br>
       ${trovate.map(r=>`· piazzola <b>${esc(r.piazzola||'—')}</b> — ${r.arch?'archiviata':'<b>in plancia</b>'}`).join('<br>')}</div>`;
   }
-  trovate.forEach(r=>{ viste.add(r.id); h+=schedaRiga(r,true) });
-  /* righe eliminate ma ancora tracciate */
-  for(const id in S.T.rows){
-    if(viste.has(id))continue;
-    const t=S.T.rows[id];
-    if(!t._del)continue;
-    const log=S.jobLog.find(j=>j.rid===id&&norm(j.job).includes(q));
-    if(log){ viste.add(id); h+=schedaRiga({id,job:log.job,piazzola:log.piazzola,owners:log.owners||[]},false) }
-  }
+  trovate.forEach(r=>{ h+=schedaRiga(r) });
   const st=S.jobLog.filter(j=>norm(j.job).includes(q));
   if(st.length){
     h+=`<div class="card" style="margin-top:10px"><h3>Storico chiusure</h3>
@@ -3040,11 +2619,11 @@ function tracceProfonde(q){
 function rimuoviTraccia(tipo,a,b){
   const r=S.rows.find(x=>x.id===a);
   if(tipo==='campo'){ if(!r)return; if(!confirm(`Svuotare il campo «${b}» della riga ${r.job||''}?`))return;
-    r[b]=''; if(b==='owner')r.owners=[]; touchRow(r.id,b); }
+    r[b]=''; if(b==='owner')r.owners=[]; }
   else if(tipo==='owner'){ if(!r)return; if(!confirm(`Togliere «${b}» dai responsabili della riga ${r.job||''}?`))return;
-    r.owners=ownersOf(r).filter(o=>o!==b); r.owner=r.owners.join(', '); touchRow(r.id,'owners','owner'); }
+    r.owners=ownersOf(r).filter(o=>o!==b); r.owner=r.owners.join(', '); }
   else if(tipo==='causa'){ if(!r)return; if(!confirm('Togliere la causale da quella giornata?'))return;
-    (r.cause||[])[b]=''; touchRow(r.id,'c'+b); }
+    (r.cause||[])[b]=''; }
   else if(tipo==='log'){ if(!confirm('Cancellare questa chiusura dallo storico?\nEsce anche dalle statistiche.'))return;
     S.jobLog=S.jobLog.filter(j=>!(j.rid===a&&j.closed===b)); }
   else if(tipo==='evento'){ if(!confirm('Cancellare questa giornata dagli eventi archiviati?'))return;
@@ -3055,14 +2634,14 @@ function rimuoviTraccia(tipo,a,b){
       :a==='owners'?S.rows.filter(x=>ownersOf(x).includes(b)).length
       :S.rows.reduce((n,x)=>n+(x.cause||[]).filter(c=>c===b).length,0);
     if(!confirm(`Togliere «${b}» dall'elenco ${a}?`+(uso?`\nÈ usata da ${uso} riga/e, che resteranno con quel valore.`:'')))return;
-    S[a]=(S[a]||[]).filter(v=>v!==b); touchSc(a);
-    if(a==='piazzole'&&S.layout&&S.layout[b]){ delete S.layout[b]; touchSc('layout') }
+    S[a]=(S[a]||[]).filter(v=>v!==b);
+    if(a==='piazzole'&&S.layout&&S.layout[b]){ delete S.layout[b]; }
   }
   else if(tipo==='layout'){ if(!confirm(`Togliere l'ormeggio orfano «${a}» dalla pianta?`))return;
-    delete S.layout[a]; touchSc('layout'); }
+    delete S.layout[a]; }
   save(); refresh(); cercaOvunque();
 }
-async function cercaOvunque(){
+function cercaOvunque(){
   const q=norm(document.getElementById('cercaJob').value||'');
   if(!q)return;
   const box=document.getElementById('esitoProfondo');
@@ -3080,34 +2659,12 @@ async function cercaOvunque(){
       +`</tbody></table><div class="note-box">«Togli» agisce solo su quella singola traccia: svuota il campo,
         toglie la voce dall'anagrafica o cancella il record, senza toccare il resto della riga.</div>`
     : `<div class="fstate">Su questa postazione non compare in nessun campo.</div>`;
-  box.innerHTML=h+`<div class="fstate" style="margin-top:8px">Controllo le altre postazioni…</div></div>`;
-  /* file delle altre postazioni nella cartella condivisa */
-  let alt='';
-  if(dir){
-    try{
-      for await(const [name,fh] of dir.entries()){
-        if(!/^plancia_.+\.json$/i.test(name)||isConflict(name)||name===myFile())continue;
-        const p=JSON.parse(await (await fh.getFile()).text());
-        const n=(p.rows||[]).filter(r=>norm(r.job).includes(q)||norm(r.note).includes(q)).length
-          +(p.jobLog||[]).filter(j=>norm(j.job).includes(q)).length
-          +(p.archive||[]).filter(e=>norm(e.j).includes(q)).length;
-        if(n)alt+=`<tr><td><b>${esc((p.device||{}).name||name)}</b></td><td class="num">${n} traccia/e</td></tr>`;
-      }
-    }catch(e){}
-  }
-  box.innerHTML=h+(dir
-    ? (alt?`<table class="stat" style="margin-top:8px"><thead><tr><th>Altre postazioni</th><th class="num"></th></tr></thead><tbody>${alt}</tbody></table>
-        <div class="note-box">Se compare solo su un'altra postazione, aspetta un allineamento oppure vai su quel PC ed elimina lì.</div>`
-      :`<div class="fstate" style="margin-top:8px">Nessun'altra postazione lo contiene.</div>`)
-    : `<div class="fstate" style="margin-top:8px">Cartella condivisa non collegata: ho potuto controllare solo questo PC.</div>`)
-    +`</div>`;
+  box.innerHTML=h+'</div>';
 }
-
 function eliminaRighe(q){
   const t=S.rows.filter(r=>norm(r.job).includes(q));
   if(!t.length)return;
-  if(!confirm(`Eliminare ${t.length} riga/e con job «${q}»?\nSpariscono anche dalle altre postazioni.`))return;
-  t.forEach(r=>touchRow(r.id,'_del'));
+  if(!confirm(`Eliminare ${t.length} riga/e con job «${q}»?\nSpariscono dalla plancia condivisa.`))return;
   S.rows=S.rows.filter(r=>!norm(r.job).includes(q));
   save(); refresh(); indaga(); toast(`${t.length} riga/e eliminata/e`);
 }
@@ -3130,150 +2687,19 @@ function eliminaTutto(q){
   const nL=S.jobLog.filter(j=>norm(j.job).includes(q)).length;
   const nA=(S.archive||[]).filter(e=>norm(e.j).includes(q)).length;
   if(!confirm(`ELIMINA OGNI TRACCIA di «${q}»\n\n${nR} riga/e · ${nL} chiusura/e · ${nA} evento/i\n\n`
-    +`Operazione non annullabile e propagata a tutte le postazioni.\nFai prima un backup se hai dubbi. Procedere?`))return;
-  S.rows.filter(r=>norm(r.job).includes(q)).forEach(r=>touchRow(r.id,'_del'));
+    +`Operazione non annullabile, vale per la plancia condivisa.\nFai prima un backup se hai dubbi. Procedere?`))return;
   S.rows=S.rows.filter(r=>!norm(r.job).includes(q));
   S.jobLog=S.jobLog.filter(j=>!norm(j.job).includes(q));
   S.archive=(S.archive||[]).filter(e=>!norm(e.j).includes(q));
   save(); refresh(); indaga(); toast(`Eliminate tutte le tracce di ${q}`);
 }
 
-function schedaRiga(r,presente){
-  const t=(S.T.rows[r.id])||{};
-  const campi=Object.keys(CAMPI).filter(k=>t[k]).sort((a,b)=>(t[b]||0)-(t[a]||0));
-  const del=t._del||0, maxAltro=Math.max(0,...Object.keys(t).filter(k=>k!=='_del').map(k=>t[k]||0));
-  let avviso='';
-  if(del&&presente&&maxAltro>del)
-    avviso=`<div class="note-box" style="border-left-color:var(--lieve)"><b>Riga riapparsa.</b>
-      Era stata eliminata da <b>${esc(chiHaScritto(del))}</b> il ${quando(del)}, ma
-      <b>${esc(chiHaScritto(maxAltro))}</b> l'ha modificata dopo, il ${quando(maxAltro)}.
-      La plancia la ripristina per non perdere il lavoro di chi stava scrivendo.
-      Se non serve più, eliminala di nuovo adesso che nessun altro la sta toccando.</div>`;
-  else if(del&&!presente)
-    avviso=`<div class="note-box">Riga eliminata da <b>${esc(chiHaScritto(del))}</b> il ${quando(del)}.</div>`;
-  const giorni=[];
-  for(let i=0;i<48;i++) if(t['d'+i]) giorni.push({i,ts:t['d'+i],st:(r.days||[])[i]||''});
+function schedaRiga(r){
   return `<div class="card" style="margin-top:10px">
     <h3>Job ${esc(r.job||'—')} · piazzola ${esc(r.piazzola||'—')}</h3>
-    <p class="hint">Identificativo interno <code>${esc(r.id)}</code> · ${presente?'riga esistente':'riga eliminata'}
+    <p class="hint">Identificativo interno <code>${esc(r.id)}</code>
       ${r.arch?' · <b style="color:var(--nl)">ARCHIVIATA il '+quando(r.arch)+'</b>':''}</p>
-    ${avviso}
-    ${presente?doveCompare(r):''}
-    <table class="stat"><thead><tr><th>Campo</th><th>Ultima modifica</th><th>Postazione</th></tr></thead><tbody>
-    ${campi.map(k=>`<tr><td>${CAMPI[k]}</td><td>${quando(t[k])}</td><td><b>${esc(chiHaScritto(t[k]))}</b></td></tr>`).join('')}
-    ${giorni.length?`<tr><td colspan="3" style="padding-top:9px;color:var(--txt2);font-size:11px">GIORNATE DICHIARATE</td></tr>`
-      +giorni.map(g=>`<tr><td>${DAYSHORT[((g.i%S.cfg.daysPerWeek)+S.cfg.daysPerWeek)%S.cfg.daysPerWeek]} ${fmtDay(g.i)}
-        — ${esc(S.labels[g.st]||'vuota')}</td><td>${quando(g.ts)}</td><td>${esc(chiHaScritto(g.ts))}</td></tr>`).join(''):''}
-    </tbody></table></div>`;
-}
-
-/* ============================================================
-   DIAGNOSTICA DELLA SINCRONIZZAZIONE
-   ============================================================ */
-async function diagnostica(){
-  const box=document.getElementById('esitoDiag');
-  box.innerHTML='<div class="fstate">Controllo in corso…</div>';
-  const r=[];
-  const riga=(v,esito,det)=>r.push({v,esito,det});
-  if(!dir){
-    riga('Cartella condivisa','KO','Non collegata su questo PC: la plancia lavora solo in locale.');
-    return mostraDiag(r,[]);
-  }
-  riga('Cartella condivisa','OK','«'+esc(dirName)+'»');
-  let perm='?';
-  try{ perm=await dir.queryPermission({mode:'readwrite'}) }catch(e){ perm='errore' }
-  riga('Permesso del browser',perm==='granted'?'OK':'KO',
-    perm==='granted'?'lettura e scrittura consentite'
-      :'Il browser ha perso il permesso. Premi «Riconferma il permesso» nell\'avviso in alto.');
-  riga('Ultimo allineamento riuscito',lastSync&&Date.now()-lastSync<600000?'OK':'KO',
-    lastSync?new Date(lastSync).toLocaleString('it-IT'):'mai da quando la pagina è aperta');
-  riga('Modifiche in attesa di invio',pending?'KO':'OK',pending?'ci sono modifiche non ancora scritte nella cartella':'nessuna');
-  riga('Errore di scrittura',syncErr?'KO':'OK',syncErr||'nessuno');
-
-  const file=[]; let conf=[];
-  try{
-    for await(const [name,fh] of dir.entries()){
-      if(!/^plancia_.+\.json$/i.test(name)){ continue }
-      if(isConflict(name)){ conf.push(name); continue }
-      const f=await fh.getFile();
-      let p={}; try{ p=JSON.parse(await f.text()) }catch(e){}
-      file.push({name,mod:f.lastModified,mio:name===myFile(),
-        dev:((p.device||{}).name)||'?',righe:(p.rows||[]).length,epoca:(p.cfg||{}).epoch||0,
-        impronta:((p.device||{}).hash)||'—'});
-    }
-  }catch(e){ riga('Lettura della cartella','KO',e.message) }
-  riga('File delle postazioni',file.length>1?'OK':'KO',
-    file.length>1?file.length+' file trovati':'trovato solo '+file.length+' file: gli altri PC non stanno scrivendo qui, oppure hanno collegato una cartella diversa');
-  riga('Copie in conflitto',conf.length?'KO':'OK',
-    conf.length?conf.length+' copie create da OneDrive, ignorate: '+conf.map(esc).join(', '):'nessuna');
-
-  const mia=(S.cfg.epoch||0), alt=file.filter(x=>!x.mio);
-  /* Solo un'epoca ancora dentro la finestra di validità sopprime davvero qualcosa:
-     scaduta quella, la fusione riprende normalmente e non c'è niente da sbloccare. */
-  const indietro=epocaViva(mia)?alt.filter(x=>x.epoca<mia):[];
-  riga('Versione ufficiale (epoca)',indietro.length?'KO':'OK',
-    indietro.length
-      ? `Questo PC ha un'epoca più recente e <b>sta ignorando</b> ${indietro.length} postazione/i: `
-        +indietro.map(x=>esc(x.dev)).join(', ')+'. Succede se qui è stato fatto «Ricostruisci cartella» o un'
-        +' import con «Sostituisci ovunque» mentre gli altri erano scollegati. Si sblocca da sola entro mezz\'ora.'
-      : 'nessuna postazione viene ignorata');
-
-  /* Il controllo decisivo: gli altri PC stanno davvero leggendo questa cartella? */
-  const st=statoPostazioni(), cieche=st.filter(p=>p.stato==='cieca');
-  riga('Le altre postazioni mi leggono',cieche.length?'KO':'OK',
-    cieche.length
-      ? `<b>${cieche.map(p=>esc(p.name)).join(', ')}</b> continua/no a scrivere ma non apre il file di questo PC da `
-        +cieche.map(p=>p.miLegge?Math.round((Date.now()-p.miLegge)/60000)+' min':'mai').join(', ')
-        +'. Su quel PC: verifica che la cartella collegata sia <b>esattamente la stessa</b> (stesso percorso, non una copia) '
-        +'e che il browser non abbia perso il permesso.'
-      : st.length?'tutte le postazioni attive leggono questa cartella':'nessun\'altra postazione da controllare');
-
-  const mioH=stateHash(), diversi=st.filter(p=>p.attiva&&p.hash&&p.hash!==mioH);
-  riga('Impronta dei dati',diversi.length?'KO':'OK',
-    diversi.length
-      ? `Impronta di questo PC <code>${mioH}</code>; diversa su: `
-        +diversi.map(p=>esc(p.name)+' <code>'+esc(p.hash)+'</code>').join(', ')
-        +`. Se fra ${Math.round(pollMs()/1000)*2} secondi è ancora diversa, quei PC non stanno fondendo i dati.`
-      : `<code>${mioH}</code> — identica su tutte le postazioni attive`);
-  return mostraDiag(r,file,indietro);
-}
-function mostraDiag(r,file,indietro){
-  const box=document.getElementById('esitoDiag');
-  const ko=r.filter(x=>x.esito==='KO').length;
-  let h=`<div class="fstate${ko?' warn':' ok'}">${ko?ko+' problema/i rilevato/i':'Tutto in ordine'}</div>
-    <table class="stat" style="margin-top:8px"><tbody>`
-    +r.map(x=>`<tr><td style="width:1%;white-space:nowrap"><b class="${x.esito==='OK'?'s-a':'s-d'}">${x.esito}</b></td>
-      <td style="width:1%;white-space:nowrap">${esc(x.v)}</td><td>${x.det}</td></tr>`).join('')+`</tbody></table>`;
-  if(file&&file.length){
-    h+=`<table class="stat" style="margin-top:10px"><thead><tr><th>File</th><th>Postazione</th>
-      <th class="num">Righe</th><th class="num">Impronta</th><th class="num">Scritto</th></tr></thead><tbody>`
-      +file.sort((a,b)=>b.mod-a.mod).map(x=>`<tr><td>${esc(x.name)}${x.mio?' <b>(questo PC)</b>':''}</td>
-        <td>${esc(x.dev)}</td><td class="num">${x.righe}</td><td class="num"><code>${esc(x.impronta||'—')}</code></td>
-        <td class="num">${new Date(x.mod).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td></tr>`).join('')
-      +`</tbody></table>
-      <div class="note-box">Se la colonna «Scritto» di una postazione è ferma a giorni fa, quel PC non sta più
-        scrivendo: controlla lì il permesso della cartella. Se manca del tutto, non ha mai collegato questa cartella.</div>`;
-  }
-  if(indietro&&indietro.length)
-    h+=`<div class="note-box" style="border-left-color:var(--grave)"><b>Come sbloccare l'epoca.</b>
-      Questo PC ignora le postazioni con epoca inferiore. Premi qui per rinunciare alla tua versione ufficiale
-      e riallinearti a loro: i dati che hai solo qui e che non sono ancora arrivati agli altri andranno persi,
-      quindi fai prima un Backup JSON.
-      <div style="margin-top:8px"><button class="btn danger" onclick="rinunciaEpoca()">Rinuncia all'epoca e riallineati</button></div></div>`;
-  box.innerHTML=h;
-}
-function setNetKind(v){
-  S.cfg.netKind=(v==='cloud')?'cloud':'rete'; touchCfg('netKind');
-  S.cfg.pollSec=POLLDEF[S.cfg.netKind]; touchCfg('pollSec');
-  save(); startPolling(); renderCfg();
-  toast(S.cfg.netKind==='rete'?'Modalità cartella di rete: rilettura ogni 5 secondi'
-    :'Modalità cloud: rilettura ogni 15 secondi');
-}
-function rinunciaEpoca(){
-  if(!confirm('Rinunciare alla versione ufficiale di questo PC?\n\nI dati presenti solo qui e non ancora inviati '
-    +'verranno sostituiti da quelli delle altre postazioni.\nFai prima un Backup JSON. Procedere?'))return;
-  S.cfg.epoch=0; touchCfg('epoch'); save(); syncNow(true).then(()=>diagnostica());
-  toast('Epoca azzerata: al prossimo allineamento adotti la versione delle altre postazioni');
+    ${doveCompare(r)}</div>`;
 }
 
 function chips(id,key){
@@ -3283,7 +2709,7 @@ function chips(id,key){
 function addItem(key,inputId){
   const el=document.getElementById(inputId),v=el.value.trim();
   if(!v||S[key].includes(v)){el.value='';return}
-  S[key].push(v);el.value='';touchSc(key);save();renderCfg();
+  S[key].push(v);el.value='';save();renderCfg();
 }
 function delItem(key,i){
   const v=S[key][i];
@@ -3293,12 +2719,12 @@ function delItem(key,i){
   else if(key==='owners')used=S.rows.filter(r=>ownersOf(r).includes(v)).length;
   else used=S.rows.filter(r=>r.piazzola===v).length;
   if(used&&!confirm(`"${v}" è usato in ${used} caso/i. Rimuovere comunque dall'elenco?\nLo storico già registrato non viene toccato.`))return;
-  S[key].splice(i,1);touchSc(key);save();renderCfg();
+  S[key].splice(i,1);save();renderCfg();
 }
-function setCfg(k,v){S.cfg[k]=v;touchCfg(k);save();if(k==='title')subtitle.textContent=v}
-function setWeight(k,v){S.weights[k]=v;touchSc('weights');save()}
-function setLabel(k,v){S.labels[k]=v;touchSc('labels');save()}
-function resetWeights(){S.weights=defaults().weights;S.labels=defaults().labels;touchSc('weights');touchSc('labels');save();renderCfg()}
+function setCfg(k,v){S.cfg[k]=v;save();if(k==='title')subtitle.textContent=v}
+function setWeight(k,v){S.weights[k]=v;save()}
+function setLabel(k,v){S.labels[k]=v;save()}
+function resetWeights(){S.weights=defaults().weights;S.labels=defaults().labels;save();renderCfg()}
 
 /* ============================================================
    10. DATI
@@ -3306,38 +2732,19 @@ function resetWeights(){S.weights=defaults().weights;S.labels=defaults().labels;
 function download(n,c,t){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([c],{type:t}));a.download=n;a.click();URL.revokeObjectURL(a.href)}
 const stamp=()=>iso(new Date());
 function exportJSON(){download(`plancia_${stamp()}.json`,JSON.stringify(S,null,2),'application/json')}
-function applyImport(p,ufficiale){
-  const primaIds=(S.rows||[]).map(r=>r.id);
-  S=Object.assign(defaults(),p);
-  S.cfg=Object.assign(defaults().cfg,p.cfg||{});
-  S.cfg.colw=Object.assign({...DEFCOLW},(p.cfg||{}).colw||{});
-  S.rows.forEach((r,i)=>{if(!r.cause)r.cause=[];if(r.ord==null)r.ord=i;
-    if(!Array.isArray(r.owners))r.owners=r.owner?[r.owner]:[];if(r.famiglia==null)r.famiglia='';if(r.start==null)r.start=0;delete r.closedAt});
-  S.archive.forEach(e=>{if(!e.u)e.u=uid()});
-  ensureT(); if(!p.T)touchAll();
-  /* Senza questo, due secondi dopo la sincronizzazione rifonderebbe i file
-     delle altre postazioni e i dati importati "tornerebbero indietro". */
-  if(ufficiale){ bumpEpoch(); lapidiPer(primaIds) }
-  autoRotate(); save(); renderAdmin(); render();
+/** Sostituisce la plancia. Le preferenze di questo PC restano. */
+function applyImport(p){
+  const mie={}; PERSONALI.forEach(k=>mie[k]=S.cfg[k]);
+  S=normalizza(p); Object.assign(S.cfg,mie); _archV=-1;
+  scorriSeServe(); save(); ridisegna();
 }
 function importJSON(inp){
   const f=inp.files[0];if(!f)return;const rd=new FileReader();
-  rd.onload=e=>{
-    let p; try{ p=JSON.parse(e.target.result) }catch(err){ return alert('File non valido.') }
-    const n=(p.rows||[]).length;
-    let ufficiale=true;
-    if(dir){
-      ufficiale=confirm(
-        `Importazione di ${n} job su una plancia condivisa.\n\n`+
-        `OK  = SOSTITUISCI OVUNQUE — questo backup diventa la versione ufficiale e\n`+
-        `      rimpiazza la plancia su tutte le postazioni (consigliato per un ripristino)\n\n`+
-        `Annulla = UNISCI — i dati importati si fondono con quelli già presenti\n`+
-        `      (le righe delle altre postazioni restano)`);
-    }
-    if(dir&&ufficiale){ makeBackup('import').then(()=>applyImport(p,ufficiale)) } else applyImport(p,ufficiale);
-    alert(ufficiale && dir
-      ? `Importati ${S.rows.length} job come versione ufficiale.\nLe altre postazioni la riceveranno entro un minuto.`
-      : `Importati ${S.rows.length} job.`);
+  rd.onload=async e=>{
+    let p; try{ p=interpreta(e.target.result).s }catch(err){ return alert('File non valido.') }
+    if(!confirm(`Importare ${p.rows.length} job?\n\nSostituiscono i ${S.rows.length} attuali`+(dir?', anche nella cartella condivisa.':'.')))return;
+    if(dir&&!await makeBackup('import')&&!confirm('Non riesco a salvare prima un backup nella cartella.\nImportare comunque?'))return;
+    applyImport(p); toast(`Importati ${S.rows.length} job`);
   };
   rd.readAsText(f);inp.value='';
 }
@@ -3359,9 +2766,13 @@ function exportCSV(){
   });
   download(`plancia_${stamp()}.csv`,'﻿'+lines.join('\n'),'text/csv');
 }
-function rotateWeek(silent){
-  makeBackup('rotazione');
-  if(!silent&&!confirm('Spostare la plancia avanti di una settimana?\nLa settimana 1 finisce nello storico statistiche.'))return false;
+function rotateWeek(){
+  if(!confirm('Spostare la plancia avanti di una settimana?\nLa settimana 1 finisce nello storico statistiche.'))return;
+  makeBackup('rotazione'); scorri(); save(); setView('board');
+}
+/** Scorrimento di una settimana, senza salvare. A parità di dati deve dare lo stesso
+ *  risultato su ogni PC: niente orari né identificativi casuali. */
+function scorri(){
   const dpw=S.cfg.daysPerWeek;
   _archV=-1;                                   // l'indice va ricostruito dopo la rotazione
   const inizio=iso(slotDate(0));
@@ -3380,7 +2791,7 @@ function rotateWeek(silent){
     S.settimane.push(foto);
     S.settimane.sort((a,b)=>a.inizio<b.inizio?1:-1);
     if(S.settimane.length>104)S.settimane.length=104;
-    touchSc('settimane');
+
   }
   S.rows.forEach(r=>{
     if(!r.cause)r.cause=[];
@@ -3395,28 +2806,26 @@ function rotateWeek(silent){
     /* Il job chiuso resta chiuso: mantengo closedAt, altrimenti rimarcando la cella
        verrebbe registrata una SECONDA chiusura e il DOT conterebbe due volte lo stesso job.
        E lo tolgo dalla plancia: ha finito il suo giro. */
-    if(r.closedAt&&!r.arch){ r.arch=nowT(); touchRow(r.id,'arch'); }
-    stampRow(r);
+    if(r.closedAt&&!r.arch) r.arch=parseISO(r.closedAt).getTime();
+
   });
-  const d=parseISO(S.cfg.startDate);d.setDate(d.getDate()+7);S.cfg.startDate=iso(d);touchCfg('startDate');
-  save(); if(!silent)setView('board');
-  return true;
+  const d=parseISO(S.cfg.startDate);d.setDate(d.getDate()+7);S.cfg.startDate=iso(d);
 }
-/** All'apertura: se la settimana 1 è tutta passata, la plancia scorre da sola. */
-function autoRotate(){
+/** Se la settimana 1 è tutta passata, la plancia scorre da sola. Non salva: è lo stesso
+ *  contenuto visto da un'altra settimana, e chi consulta non deve scrivere nel file. */
+function scorriSeServe(){
   if(!S.cfg.autoRotate)return 0;
   let n=0;
-  while(n<26 && slotDate(S.cfg.daysPerWeek-1) < today()){ rotateWeek(true); n++; }
-  if(n)setTimeout(()=>toast(`Plancia allineata: ${n} settimana/e archiviata/e nello storico`),400);
+  while(n<26 && slotDate(S.cfg.daysPerWeek-1) < today()){ scorri(); n++; }
   return n;
 }
 function clearHistory(){
-  makeBackup('storico');
   if(confirm('Cancellare storico job e archivio giornaliero?\nLa plancia corrente resta intatta.')){
+    makeBackup('storico');
     S.jobLog=[];S.archive=[];S.rows.forEach(r=>delete r.closedAt);save();renderAdmin();
   }
 }
-function wipe(){makeBackup('azzeramento');if(confirm('Azzerare TUTTI i dati?\nOperazione irreversibile.')){S=defaults();S.rows=[];save();setView('board')}}
+function wipe(){if(confirm('Azzerare TUTTI i dati?'+(dir?'\nSi azzera anche la plancia condivisa. Prima viene salvato un backup.':'\nOperazione irreversibile.'))){makeBackup('azzeramento');S=defaults();S.rows=[];save();setView('board')}}
 /* ============================================================
    PIANTA DEL REPARTO
    Ogni piazzola è un riquadro posizionabile: mostra il job in lavorazione,
@@ -3433,7 +2842,7 @@ function mapAutoLayout(silent){
   S.piazzole.forEach((n,i)=>{
     S.layout[n]={x:GAP+(i%perRiga)*(W+GAP), y:GAP+Math.floor(i/perRiga)*(H+GAP), w:W, h:H};
   });
-  touchSc('layout'); save(); renderMap();
+ save(); renderMap();
 }
 function mapToggleEdit(){
   mapEdit=!mapEdit;
@@ -3573,9 +2982,8 @@ function assicuraLayout(){
     let L;
     do{ L={x:GAP+(i%perRiga)*(W+GAP), y:GAP+Math.floor(i/perRiga)*(H+GAP), w:W, h:H}; i++; }
     while(occupate.has(chiave(L)));
-    occupate.add(chiave(L)); S.layout[n]=L; cambiato=true;
+    occupate.add(chiave(L)); L.auto=1; S.layout[n]=L; cambiato=true;
   });
-  if(cambiato)touchSc('layout');
   return cambiato;
 }
 
@@ -3825,9 +3233,9 @@ function elimDaMappa(id){
   const i=S.rows.findIndex(x=>x.id===id); if(i<0)return;
   const r=S.rows[i];
   if(!confirm(`Eliminare definitivamente il job ${r.job||''} dalla piazzola ${r.piazzola||''}?\n`
-    +`Sparisce da plancia e pianta, anche sulle altre postazioni.`))return;
+    +`Sparisce da plancia e pianta, per tutto il reparto.`))return;
   closePicker();
-  touchRow(r.id,'_del'); S.rows.splice(i,1); save(); refresh();
+ S.rows.splice(i,1); save(); refresh();
   toast(`Job ${r.job||''} eliminato`);
 }
 
@@ -3841,10 +3249,10 @@ function mapDown(e,nome,resize){
     const n=Object.assign({},mapDrag.L);
     if(resize){ n.w=Math.max(210,q(mapDrag.L.w+dx)); n.h=Math.max(150,q(mapDrag.L.h+dy)); }
     else { n.x=Math.max(0,q(mapDrag.L.x+dx)); n.y=Math.max(0,q(mapDrag.L.y+dy)); }
-    S.layout[nome]=n; renderMap();
+    delete n.auto; S.layout[nome]=n; renderMap();
   };
   const up=()=>{ document.removeEventListener('mousemove',mv); document.removeEventListener('mouseup',up);
-    mapDrag=null; touchSc('layout'); save(); };
+    mapDrag=null; save(); };
   document.addEventListener('mousemove',mv); document.addEventListener('mouseup',up);
 }
 
@@ -3871,7 +3279,7 @@ function tvTick(){
   tvTitle.textContent=S.cfg.title;
   tvClock.textContent=due2(d.getHours())+':'+due2(d.getMinutes());
   tvSync.textContent = !dir ? DAYNAMES[(d.getDay()+6)%7].toUpperCase()+' '+d.getDate()+'/'+(d.getMonth()+1)
-    : (syncErr?'⚠ sincronizzazione ferma':'● aggiornato '+(lastSync?new Date(lastSync).toLocaleTimeString('it-IT').slice(0,5):'—'));
+    : (stato!=='ok'?'⚠ dati non aggiornati':'● dati caricati il '+quando(letto));
 }
 /** Scorre lentamente su e giù: su un monitor si vedono tutte le righe senza toccare nulla. */
 function tvAutoScroll(){
@@ -3894,7 +3302,7 @@ function loadSeed(){
   if(S.rows.length && !confirm('Aggiungere 12 righe di esempio alle '+S.rows.length+' già presenti?'))return;
   if(dir && !confirm('⚠ Sei collegato a una cartella condivisa.\nLe righe di esempio finirebbero sulla plancia di TUTTI.\nProcedere comunque?'))return;
   const base=nextOrd();
-  seedRows().forEach((r,i)=>{ r.ord=base+i; r.owners=r.owner?[r.owner]:[]; S.rows.push(r); stampRow(r) });
+  seedRows().forEach((r,i)=>{ r.ord=base+i; r.owners=r.owner?[r.owner]:[]; S.rows.push(r); });
   save(); render(); toast('12 righe di esempio caricate');
 }
 function demoData(){
@@ -3936,19 +3344,14 @@ function demoData(){
 
 /* ---- avvio ---- */
 document.body.classList.toggle('light',S.cfg.theme==='light');
-ensureT();
-const riparate=riparaFuturo(S);
-if(riparate)setTimeout(()=>toast(`${riparate} marcature orarie nel futuro riportate al presente`),600);
-seenT(maxOf(S.T));                                                        // riprendo l'orologio da dove ero
-S.jobLog.forEach(j=>seenT(j.t||0));
-S.rows.forEach((r,i)=>{if(!r.cause)r.cause=[];if(r.ord==null)r.ord=i;
-  if(!Array.isArray(r.owners))r.owners=r.owner?[r.owner]:[];if(r.famiglia==null)r.famiglia='';if(r.start==null)r.start=0});   // compatibilità con dati più vecchi
-S.archive.forEach(e=>{if(!e.u)e.u=uid()});
-if(!Object.keys(S.T.rows).length&&S.rows.length)touchAll();
-autoRotate();
+/* Lo scorrimento della settimana non è una modifica: se i dati erano d'accordo col file
+   prima, lo sono anche dopo. */
+{ const pari=!modificato(); if(scorriSeServe()){ if(pari)BASE.l=improntaDati(S); persisti() } }
 render();
 folderRestore(); shotRestore();
-window.addEventListener('focus',()=>{if(dir)syncNow(false)});   // rientrando sulla scheda, riallinea subito
+setInterval(syncBadgeUpdate,60000);              // solo per l'avviso «dati di ieri»: non rilegge la cartella
+document.addEventListener('visibilitychange',()=>{ if(document.hidden&&pushTimer){ clearTimeout(pushTimer); pushTimer=null; allinea() } });
+window.addEventListener('beforeunload',e=>{ if(dir&&pending){ e.preventDefault(); e.returnValue='' } });
 window.addEventListener('resize',()=>{ allineaTabella(); if(vistaCorrente==='map')renderMap() });
 </script>
 </body>
