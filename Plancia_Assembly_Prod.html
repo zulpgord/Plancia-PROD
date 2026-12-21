@@ -3034,7 +3034,8 @@ function renderMap(){
   mapCanvas.innerHTML=html;
   mapCanvas.style.height=(Math.max(maxY,120)+(filtro&&nascosti?86:34))+'px';
   const bs=document.getElementById('btnShotDir');
-  if(bs)bs.textContent=shotDir?('📁 '+shotName):'📁 Cartella immagini';
+  if(bs){ const c=cartellaPng(); bs.textContent=c?'📁 '+c.name:'📁 Cartella immagini';
+    bs.title=(c?'Plancia.png viene salvata qui. ':'')+'Clic per scegliere un\'altra cartella' }
   renderMapKpis();
 }
 function renderMapKpis(){
@@ -3144,31 +3145,37 @@ async function shotFolder(){
     renderMap();
   }catch(e){ if(e.name!=='AbortError')alert('Cartella non impostata: '+e.message) }
 }
+/** Ritrova la cartella scelta anche se il browser vuole riconfermare il permesso: lo si
+ *  chiede al clic su «Salva». Scartarla qui faceva dire «nessuna cartella» a chi l'aveva scelta. */
 async function shotRestore(){
   if(!FSOK())return;
   try{ const h=await idb('readonly',s=>s.get('shotdir'));
-    if(h&&await h.queryPermission({mode:'readwrite'})==='granted'){ shotDir=h; shotName=h.name; } }catch(e){}
+    if(h&&!shotDir){ shotDir=h; shotName=h.name; if(vistaCorrente==='map')renderMap() } }catch(e){}
 }
+/** Dove va la pianta: la cartella immagini se è stata scelta, altrimenti quella condivisa. */
+const cartellaPng=()=>shotDir||dir;
 async function mapShot(){
   try{
     /* Nome fisso: ogni scatto sovrascrive il precedente, così il percorso del file
        resta sempre lo stesso e si può richiamare da un monitor o da un documento. */
     const nome='Plancia.png';
-    const blob=await svgToPng(mapSvg(),2);
-    if(!shotDir&&FSOK()){
-      if(confirm('Nessuna cartella immagini impostata.\n\nOK = scegli adesso dove salvare le piante\nAnnulla = scarica una sola volta nei Download')){
+    if(!cartellaPng()&&FSOK()){
+      if(confirm('Nessuna cartella collegata.\n\nOK = scegli adesso dove salvare le piante\nAnnulla = scarica una sola volta nei Download'))
         await shotFolder();
-      }
     }
-    if(shotDir){
+    /* Il permesso si chiede subito: il browser lo concede solo a ridosso del clic,
+       e generare l'immagine può richiedere qualche secondo. */
+    const cart=cartellaPng(); let permesso=false;
+    if(cart)try{ permesso=await cart.queryPermission(RW)==='granted'||await cart.requestPermission(RW)==='granted' }catch(e){}
+    const blob=await svgToPng(mapSvg(),2);
+    if(cart){
       try{
-        if(await shotDir.queryPermission({mode:'readwrite'})!=='granted')
-          await shotDir.requestPermission({mode:'readwrite'});
-        const fh=await shotDir.getFileHandle(nome,{create:true});
+        if(!permesso)throw new Error('permesso non concesso');
+        const fh=await cart.getFileHandle(nome,{create:true});
         const w=await fh.createWritable({keepExistingData:false});
         await w.write(blob); await w.close();
-        toast(`${nome} aggiornata in ${shotName}`); return;
-      }catch(e){ toast('Cartella non scrivibile, scarico nei Download'); }
+        toast(`${nome} aggiornata in «${cart.name}»`); return;
+      }catch(e){ toast(`Non riesco a scrivere in «${cart.name}» (${humanErr(e)}): scarico nei Download`); }
     }
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download=nome; a.click(); URL.revokeObjectURL(a.href);
