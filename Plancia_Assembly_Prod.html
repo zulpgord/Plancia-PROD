@@ -226,6 +226,11 @@ tbody tr.hilite td{animation:lampeggia 1.4s ease-in-out 3}
   box-shadow:0 0 0 1px rgba(239,68,68,.25)}
 .syncAv .btn{margin-left:auto}
 .syncAv .btn+.btn{margin-left:0}
+#conflitto{display:none;position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.6);align-items:center;justify-content:center;padding:16px}
+.cfBox{background:var(--panel);border:1px solid var(--line);border-top:5px solid var(--grave);border-radius:10px;padding:20px 22px;width:min(560px,100%);font-size:13.5px;line-height:1.5}
+.cfBox h3{margin:0 0 8px;font-size:16px}
+.cfRiga{display:flex;align-items:center;justify-content:space-between;gap:14px;border-top:1px solid var(--line);padding:12px 0}
+.cfPie{display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:14px}
 .vistaAv{margin:0 16px 10px;padding:9px 14px;border-radius:8px;background:var(--panel);
   border:1px solid var(--lieve);border-left:4px solid var(--lieve);font-size:12.5px;
   display:flex;align-items:center;gap:12px}
@@ -265,6 +270,15 @@ tbody tr.over-dn td{box-shadow:inset 0 -3px 0 var(--accent)}
 .field{display:flex;align-items:center;gap:10px;margin-bottom:9px}
 .field label{flex:0 0 165px;font-size:12px;color:var(--txt2)}
 .field input,.field select{flex:1;background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:6px;min-width:0}
+#adminCfg{grid-template-columns:repeat(auto-fit,minmax(min(460px,100%),1fr))}
+.cfgTit h2{margin:4px 0 2px;font-size:19px} .cfgTit p{margin:0;color:var(--txt2);font-size:12.5px}
+.full{grid-column:1/-1}
+.cfgCol{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px}
+.cfgCol h4{margin:0;font-size:12.5px}
+.cfgBtn{display:flex;gap:8px;flex-wrap:wrap}
+.cfgDet{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;font-size:12px;color:var(--txt2);line-height:1.55}
+.cfgDet summary{cursor:pointer;font-weight:700;color:var(--txt)}
+.cfgDet p{margin:8px 0 0}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 .chip{background:var(--panel2);border:1px solid var(--line);border-radius:99px;padding:4px 6px 4px 11px;display:flex;align-items:center;gap:6px;font-size:12px}
 .chip button{background:none;border:0;color:var(--txt2);cursor:pointer;font-size:14px;line-height:1;padding:0 3px}
@@ -273,7 +287,7 @@ tbody tr.over-dn td{box-shadow:inset 0 -3px 0 var(--accent)}
 .addrow input{flex:1;background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:6px;min-width:0}
 .wgrid{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center;margin-bottom:8px}
 .wgrid .sw{width:26px;height:26px;border-radius:5px;border:1px solid var(--line)}
-.wgrid input[type=number]{width:100%;background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:6px}
+.wgrid input{width:100%;color:var(--txt);background:var(--panel2);border:1px solid var(--line);padding:6px 9px;border-radius:6px}
 .note-box{background:var(--panel2);border-left:3px solid var(--accent);padding:9px 12px;border-radius:0 6px 6px 0;font-size:11.5px;color:var(--txt2);margin-top:10px;line-height:1.6}
 code{background:var(--panel2);padding:1px 5px;border-radius:4px;font-size:11.5px}
 .saved{color:var(--ok);font-size:11.5px;font-weight:700;opacity:0;transition:opacity .3s}
@@ -325,6 +339,7 @@ table.stat td.num,table.stat th.num{text-align:right;font-variant-numeric:tabula
 @keyframes fall{to{transform:translateY(112vh) rotate(900deg);opacity:.1}}
 .smoke{animation:puff 2.4s ease-out infinite;transform-origin:center}
 @keyframes puff{0%{opacity:.85;transform:translate(0,0) scale(.55)}100%{opacity:0;transform:translate(-42px,-95px) scale(1.9)}}
+.toast.ok{border-left-color:var(--ok)!important}
 .toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--grave);padding:11px 18px;border-radius:8px;z-index:9500;font-weight:700;box-shadow:0 10px 34px rgba(0,0,0,.45)}
 
 /* ---------- PIANTA DEL REPARTO: ORMEGGI E NAVI ---------- */
@@ -447,7 +462,8 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
   <div class="tabs">
     <button id="tabBoard" class="active" onclick="setView('board')">Plancia</button>
     <button id="tabMap" onclick="setView('map')">🗺 Pianta</button>
-    <button id="tabAdmin" onclick="setView('admin')">⚙ Admin</button>
+    <button id="tabStats" onclick="setView('stats')">📊 Performance</button>
+    <button id="tabCfg" onclick="setView('cfg')">⚙ Impostazioni e dati</button>
   </div>
   <div class="spacer"></div>
   <span id="syncBadge" title="Stato della cartella condivisa" style="font-size:11.5px;color:var(--txt2);font-weight:600"></span>
@@ -460,6 +476,7 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
 </header>
 <!-- subito sotto l'intestazione: in fondo alla pagina, con tanti job, non lo vedrebbe nessuno -->
 <div id="avvisoSync"></div>
+<div id="conflitto"></div>
 
 <!-- ================= PLANCIA ================= -->
 <div id="viewBoard">
@@ -512,7 +529,6 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
     <button class="btn" id="btnMapEdit" onclick="mapToggleEdit()">✥ Disponi piazzole</button>
     <button class="btn" onclick="mapAutoLayout()">⌗ Disposizione automatica</button>
     <button class="btn primary" onclick="mapShot()" title="Salva la pianta come Plancia.png, sovrascrivendo la precedente">📷 Salva Plancia.png</button>
-    <button class="btn" onclick="shotFolder()" id="btnShotDir">📁 Cartella immagini</button>
     <select id="fMap" onchange="renderMap()">
       <option value="">Tutti i job</option>
       <option value="corso">▶ Solo in lavorazione</option>
@@ -543,14 +559,8 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
     <button class="btn primary" style="width:100%" onclick="tryLogin()">Entra</button>
   </div>
   <div id="adminBody" style="display:none">
-    <div class="toolbar" style="padding-top:12px">
-      <div class="tabs">
-        <button id="saStats" class="active" onclick="setAdminTab('stats')">📊 Performance</button>
-        <button id="saCfg" onclick="setAdminTab('cfg')">⚙ Impostazioni</button>
-      </div>
-      <div class="spacer"></div>
-      <button class="btn sm" onclick="logout()">Esci dall'area riservata</button>
-    </div>
+    <div class="toolbar" style="padding-top:12px"><div class="spacer"></div>
+      <button class="btn sm" onclick="logout()">Esci dall'area riservata</button></div>
     <div id="adminStats"></div>
     <div id="adminCfg" class="admin" style="display:none"></div>
   </div>
@@ -600,7 +610,7 @@ function defaults(){return{
   layout:{},
   causali:['Mancanza materiale','Guasto macchina','Assenza operatore','Rilavorazione','Attesa collaudo','Attesa disegni','Cambio priorità','Altro'],
   /* Plancia vuota: nessun dato simulato. Le righe di esempio si caricano
-     solo su richiesta esplicita da Admin. */
+     solo su richiesta esplicita da Impostazioni e dati. */
   rows:[], jobLog:[], archive:[], settimane:[]
 }}
 
@@ -705,6 +715,13 @@ const FSOK=()=>typeof window!=='undefined'&&!!window.showDirectoryPicker;
 const FILE='ASSEMBLY_dati.json';
 const VECCHI=/^plancia_.+\.json$/i;
 const DEVKEY='planciaDevice', BASEKEY='planciaBase', RW={mode:'readwrite'};
+/* Dove salva questo PC: 'cartella' o 'browser'. La cartella scelta resta ricordata in
+   «scelta» anche salvando solo nel browser: per tornarci basta il menu. «dir» è quella in
+   uso adesso, e vale null quando si salva solo nel browser. */
+const MODOKEY='planciaSalva';
+let scelta=null, confVisto=false;
+const salvaModo=m=>{ try{ localStorage.setItem(MODOKEY,m) }catch(e){} };
+const modoBrowser=()=>{ try{ return localStorage.getItem(MODOKEY)==='browser' }catch(e){ return false } };
 /* stato: ok · permesso · errore · manca · conflitto */
 let dir=null, dirName='', stato='ok', errore='', pending=false, letto=0, info=null, altro=null, vecchi=[], pushTimer=null;
 
@@ -744,15 +761,30 @@ function idb(mode,fn){
   });
 }
 const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
+/* Ogni attesa sulla cartella passa di qui, per due motivi. Un file di OneDrive non scaricato
+   o una rete caduta possono non rispondere MAI: senza un limite si fermerebbe tutta la coda,
+   in silenzio. E se nel frattempo la cartella è stata scollegata o cambiata, la vecchia
+   operazione deve morire lì, non proseguire scrivendo in quella nuova. */
+const SUPERATA=new Error('cartella cambiata'), MUTA=new Error('la cartella non risponde (rete assente, o file non ancora scaricato da OneDrive)');
+const ATTESA=20000;
+function risp(p){
+  const d=dir; let t;
+  return Promise.race([p,new Promise((_,no)=>{ t=setTimeout(()=>no(MUTA),ATTESA) })])
+    .finally(()=>clearTimeout(t))
+    .then(x=>{ if(d!==dir)throw SUPERATA; return x },e=>{ throw d!==dir?SUPERATA:e });
+}
+const permessoOk=async()=>await risp(dir.queryPermission(RW))==='granted';
+function elenco(){ const d=dir;
+  return risp((async()=>{ const l=[]; for await(const [n] of d.entries())l.push(n); return l })()) }
 async function scriviTesto(nome,testo){
-  const fh=await dir.getFileHandle(nome,{create:true});
-  const w=await fh.createWritable({keepExistingData:false});
-  await w.write(testo); await w.close();
+  const fh=await risp(dir.getFileHandle(nome,{create:true}));
+  const w=await risp(fh.createWritable({keepExistingData:false}));
+  await risp(w.write(testo)); await risp(w.close());
 }
 /** Testo del file condiviso, o null se non c'è. Un file vuoto è una scrittura interrotta. */
 async function leggiFile(nome){
-  let fh; try{ fh=await dir.getFileHandle(nome||FILE) }catch(e){ if(e&&e.name==='NotFoundError')return null; throw e }
-  const t=await (await fh.getFile()).text();
+  let fh; try{ fh=await risp(dir.getFileHandle(nome||FILE)) }catch(e){ if(e&&e.name==='NotFoundError')return null; throw e }
+  const t=await risp(fh.getFile().then(f=>f.text()));
   return t.trim()?t:null;
 }
 /** Interpreta un salvataggio. Se non è una plancia si ferma: meglio un errore che un file sovrascritto. */
@@ -779,7 +811,8 @@ async function scriviFile(vecchio){
   let err=null;
   for(const attesa of [0,700,2200]){
     if(attesa)await sleepMs(attesa);
-    try{ await scriviTesto(FILE,testo); err=null; break }catch(e){ err=e }
+    try{ await scriviTesto(FILE,testo); err=null; break }
+    catch(e){ err=e; if(e===MUTA||e===SUPERATA)break }
   }
   if(err)throw err;
   BASE={f:impronta(testo),l}; info={da:DEV.name,ts}; persisti();
@@ -788,14 +821,16 @@ async function scriviFile(vecchio){
 let coda=Promise.resolve();
 /** scelta: 'file' = tieni la cartella, 'mio' = tieni questo PC. Senza scelta decide da solo
  *  se è cambiato un lato solo. Restituisce true se i dati a schermo sono cambiati. */
-function allinea(scelta){ return coda=coda.then(()=>passo(scelta)).catch(e=>{ stato='errore'; errore=humanErr(e); return false })
-  .then(nuovi=>{ pending=!!dir&&!vuota(S)&&modificato(); if(nuovi)ridisegna(); syncBadgeUpdate(); aggiornaScheda(); return nuovi }) }
+function allinea(scelta){ return coda=coda.then(()=>passo(scelta)).catch(e=>{ if(e!==SUPERATA){ stato='errore'; errore=humanErr(e) } return false })
+  .then(nuovi=>{ pending=!!dir&&!vuota(S)&&modificato(); if(nuovi)ridisegna(); syncBadgeUpdate(); aggiornaScheda();
+    if(stato!=='conflitto')chiudiConflitto(); else if(!confVisto&&!document.body.classList.contains('tv'))apriConflitto();
+    return nuovi }) }
 async function passo(scelta){
   if(!dir)return false;
-  if(await dir.queryPermission(RW)!=='granted'){ stato='permesso'; return false }
+  if(!await permessoOk()){ stato='permesso'; return false }
   const t=await leggiFile();
   if(t===null){
-    vecchi=[]; for await(const [n] of dir.entries()) if(VECCHI.test(n))vecchi.push(n);
+    vecchi=(await elenco()).filter(n=>VECCHI.test(n));
     /* C'era e non c'è più, oppure la cartella è della versione precedente: non decido io. */
     if((BASE.f||vecchi.length)&&scelta!=='mio'){ stato='manca'; return false }
     if(!vuota(S))await scriviFile(null);
@@ -828,28 +863,43 @@ function ridisegna(){
   if(vistaCorrente==='map')renderMap(); else render();
   if(unlocked)renderAdmin();
 }
-async function risolvi(scelta){
-  if(!confirm(scelta==='file'
-    ?'Caricare la versione della cartella?\n\nLe modifiche fatte solo su questo PC vengono sostituite. Prima ne salvo una copia fra i backup.'
-    :'Tenere la versione di questo PC?\n\nIl file della cartella viene sostituito. Prima ne salvo una copia fra i backup.'))return;
-  if(scelta==='file'&&!await salvaBackup('conflitto',pacchetto(Date.now())))exportJSON();
-  await allinea(scelta);
-  if(stato==='ok')toast(scelta==='file'?'Caricata la versione della cartella':'Salvata la versione di questo PC');
+/** Applica una versione. Quella scartata finisce sempre in un backup. */
+async function risolvi(quale){
+  chiudiConflitto();
+  if(quale==='file'&&!vuota(S)&&modificato()&&!await salvaBackup('conflitto',pacchetto(Date.now())))exportJSON();
+  await allinea(quale);
+  if(stato==='ok')toast(quale==='file'?'Caricata la versione della cartella':'Salvata la versione di questo PC',true);
 }
-/** Pulsante «Aggiorna»: ricarica dalla cartella, chiedendo il permesso se serve. */
+async function chiediPermesso(){ try{ if(!await permessoOk())await dir.requestPermission(RW) }catch(e){} }
+/** «Sincronizza ora»: scrive o carica, secondo quale lato è cambiato. */
 async function folderGrant(){
   if(!dir)return;
-  try{ if(await dir.queryPermission(RW)!=='granted')await dir.requestPermission(RW) }catch(e){}
-  await allinea();
-  if(stato==='ok')toast('Plancia aggiornata dalla cartella condivisa');
+  await chiediPermesso(); confVisto=false; await allinea();
+  if(stato==='ok')toast('Plancia allineata con la cartella condivisa',true);
 }
+/* ---- Finestra dei conflitti ---- */
+function chiudiConflitto(){ const e=document.getElementById('conflitto'); if(e)e.style.display='none' }
+function apriConflitto(){
+  const e=document.getElementById('conflitto'); if(!e||stato!=='conflitto')return;
+  confVisto=true; closePicker();
+  e.innerHTML=`<div class="cfBox"><h3>⚠ La cartella ha una versione diversa</h3>
+    <p>I dati sono cambiati sia qui sia nella cartella. <b>Non ho sovrascritto niente.</b> Scegli quale versione tenere: l'altra finisce nei backup.</p>
+    <div class="cfRiga"><span><b>Cartella</b><br>${altro.n} job · salvata da ${esc(altro.da||'?')} il ${quando(altro.ts)}</span>
+      <button class="btn primary" onclick="risolvi('file')">Usa quella della cartella</button></div>
+    <div class="cfRiga"><span><b>Questo PC</b><br>${S.rows.length} job</span>
+      <button class="btn danger" onclick="risolvi('mio')">Sovrascrivi con la mia</button></div>
+    <div class="cfPie"><button class="btn" onclick="exportJSON()">⭳ Scarica una copia della mia</button>
+      <button class="btn" onclick="chiudiConflitto()">Più tardi</button></div></div>`;
+  e.style.display='flex';
+}
+
 /** Primo avvio dopo l'aggiornamento: la cartella ha solo i file della versione precedente. */
 async function creaFile(){
   if(vuota(S)&&vecchi.length)return importaVecchi();
   if(!confirm(`Creare il file condiviso con i dati di questo PC (${S.rows.length} job)?\n\n`
     +'Fallo dal PC con i dati corretti: tutti gli altri caricheranno questa versione.'))return;
   await allinea('mio');
-  if(stato==='ok')toast('File condiviso creato');
+  if(stato==='ok')toast('File condiviso creato',true);
 }
 /** Questo PC è vuoto: parto dal file più recente fra quelli della versione precedente. */
 async function importaVecchi(){
@@ -864,25 +914,42 @@ async function importaVecchi(){
 
 async function folderLink(){
   if(!FSOK())return alert('La cartella condivisa richiede Chrome o Edge.\nCon altri browser restano Backup JSON e Importa JSON.');
-  let scelta;
-  try{ scelta=await window.showDirectoryPicker(RW) }
-  catch(e){ if(e.name!=='AbortError')alert('Collegamento non riuscito: '+e.message); return }
-  await coda;
-  dir=scelta; dirName=dir.name; BASE={f:'',l:''}; info=null; persisti();   // cartella nuova: nessun accordo precedente
-  try{ await idb('readwrite',s=>s.put(dir,'dir')) }catch(e){}
+  let h;
+  try{ h=await window.showDirectoryPicker(RW) }
+  catch(e){ if(e.name!=='AbortError')alert('Collegamento non riuscito: '+e.message); aggiornaScheda(); return }
+  scelta=h; salvaModo('cartella'); BASE={f:'',l:''};      // cartella nuova: nessun accordo precedente
+  usaCartella(h);
+  try{ await idb('readwrite',s=>s.put(h,'dir')) }catch(e){}
   await allinea(); await loadBackups(); aggiornaScheda();
 }
-async function folderUnlink(){
-  await coda; clearTimeout(pushTimer);
-  dir=null; dirName=''; stato='ok'; pending=false; info=null; backups=[]; BASE={f:'',l:''}; persisti();
-  try{await idb('readwrite',s=>s.delete('dir'))}catch(e){}
-  syncBadgeUpdate(); aggiornaScheda();
+/** Passa a un'altra cartella (o a nessuna) SUBITO, senza aspettare le operazioni in corso:
+ *  se la cartella non risponde è proprio il momento in cui si vuole staccarla. */
+function usaCartella(d){
+  clearTimeout(pushTimer); pushTimer=null;
+  dir=d; dirName=d?d.name:''; stato='ok'; errore=''; pending=false; letto=0; info=null; altro=null; vecchi=[]; backups=[];
+  coda=Promise.resolve(); bkQueue=Promise.resolve(); confVisto=false; chiudiConflitto();
+  persisti(); syncBadgeUpdate(); aggiornaScheda();
+}
+/** Menu «Dove si salvano i dati». BASE resta: tornando alla stessa cartella si sa ancora
+ *  chi ha cambiato cosa nel frattempo. */
+async function setModo(m){
+  if(m==='browser'){ salvaModo(m); usaCartella(null); toast('Salvataggio solo in questo browser: i job restano qui',true); return }
+  if(!scelta)return folderLink();
+  salvaModo(m); usaCartella(scelta);
+  await folderGrant(); await loadBackups(); aggiornaScheda();
+}
+/** «Carica dalla cartella»: vince il file, anche se qui ci sono modifiche. */
+async function caricaCartella(){
+  if(!dir)return;
+  if(!confirm('Caricare tutto dalla cartella?\n\nLe modifiche che esistono solo su questo PC vengono sostituite. Prima ne salvo una copia fra i backup.'))return;
+  await chiediPermesso(); await risolvi('file');
 }
 /** All'apertura: ritrova la cartella e carica il file. */
 async function folderRestore(){
   if(!FSOK())return;
   let h=null; try{ h=await idb('readonly',s=>s.get('dir')) }catch(e){}
-  if(!h)return;
+  if(!h||scelta)return;                             // nel frattempo ne è stata scelta un'altra
+  scelta=h; if(modoBrowser()){ aggiornaScheda(); return }
   dir=h; dirName=h.name;
   await allinea(); await loadBackups(); aggiornaScheda();
 }
@@ -938,12 +1005,11 @@ async function backupDelGiorno(testo){
 }
 async function loadBackups(){
   const l=[];
-  if(dir)try{ for await(const [name] of dir.entries())
-    if(/^backup_\d{8}-\d+_[a-z]+\.json$/.test(name))l.push(name); }catch(e){}
+  if(dir)try{ l.push(...(await elenco()).filter(n=>/^backup_\d{8}-\d+_[a-z]+\.json$/.test(n))) }catch(e){ if(e===SUPERATA)return backups }
   return backups=l.sort().reverse();              // il nome contiene la data: ordina da solo
 }
 async function pruneBackups(){
-  for(const n of backups.slice(BKMAX)){ try{ await dir.removeEntry(n); }catch(e){} }
+  for(const n of backups.slice(BKMAX)){ try{ await risp(dir.removeEntry(n)) }catch(e){ if(e===SUPERATA)return } }
   backups=backups.slice(0,BKMAX);
 }
 async function restoreBackup(name){
@@ -956,11 +1022,11 @@ async function restoreBackup(name){
     const p=interpreta(t);
     if(!await makeBackup('ripristino'))throw new Error('non riesco a salvare prima lo stato attuale');
     applyImport(p.s);
-    toast(`Ripristinati ${S.rows.length} job`);
+    toast(`Ripristinati ${S.rows.length} job`,true);
   }catch(e){ alert('Ripristino non riuscito: '+humanErr(e)) }
 }
 
-/** Avviso grande, fuori da Admin: se i dati a schermo possono non essere quelli
+/** Avviso grande, in ogni vista: se i dati a schermo possono non essere quelli
  *  condivisi bisogna accorgersene subito. */
 function avvisoSync(){
   const el=document.getElementById('avvisoSync'); if(!el)return;
@@ -971,9 +1037,8 @@ function avvisoSync(){
     msg='📂 <b>I dati a schermo potrebbero non essere aggiornati.</b> Il browser chiede conferma per aprire la cartella condivisa.';
     azioni=b('Carica dalla cartella','folderGrant()','primary');
   }else if(stato==='conflitto'){
-    msg=`⚠ <b>Il file condiviso è cambiato mentre modificavi qui.</b> Non ho sovrascritto niente.<br>
-      Nella cartella: ${altro.n} job, salvato da <b>${esc(altro.da||'?')}</b> il ${quando(altro.ts)}. Su questo PC: ${S.rows.length} job. Quale versione tieni?`;
-    azioni=b('Quella della cartella',"risolvi('file')",'primary')+b('Quella di questo PC',"risolvi('mio')",'danger');
+    msg='⚠ <b>La cartella ha una versione diversa da questo PC.</b> Non ho sovrascritto niente.';
+    azioni=b('Scegli quale tenere','apriConflitto()','primary');
   }else if(stato==='manca'){
     msg=vecchi.length&&!BASE.f?'🆕 <b>La cartella contiene solo i file della versione precedente.</b> Crea il nuovo file condiviso dal PC con i dati corretti.'
       :'⚠ <b>Il file condiviso non è più nella cartella.</b> Se è stato spostato, rimettilo al suo posto e premi Aggiorna.';
@@ -997,26 +1062,35 @@ function syncBadgeUpdate(){
   b.innerHTML=`<span class="syncdot ${cls}"></span>${txt} <button class="btn sm" onclick="folderGrant()" title="Ricarica dalla cartella condivisa">⟲ Aggiorna</button>`;
   b.title=info&&info.ts?`Ultimo salvataggio: ${info.da||'?'}, ${quando(info.ts)}`:'Cartella condivisa';
 }
-/** Scheda di Admin. Si ridisegna da sola, senza toccare i campi in cui si sta scrivendo. */
-function aggiornaScheda(){ const el=document.getElementById('cartellaBox'); if(el)el.innerHTML=schedaCartella() }
+/** Scheda delle Impostazioni. Si ridisegna da sola, senza toccare i campi in cui si sta scrivendo. */
+let bkAperti=false;
+function aggiornaScheda(){ const el=document.getElementById('cartellaBox'); 
+  const a=document.activeElement; if(!el||(a&&a.tagName==='INPUT'&&el.contains(a)))return;
+  el.innerHTML=schedaCartella() }
 function schedaCartella(){
   const et={ok:'✓ Cartella «'+esc(dirName)+'» · '+(info&&info.ts?`ultimo salvataggio di <b>${esc(info.da||'?')}</b>, ${quando(info.ts)}`:'nessun salvataggio ancora'),
     permesso:'⚠ Cartella «'+esc(dirName)+'»: serve la conferma del browser',
-    errore:'⚠ '+esc(errore), manca:'⚠ Il file condiviso non è nella cartella', conflitto:'⚠ Due versioni diverse: scegli quale tenere nell\'avviso in alto'};
-  return `<div class="fstate ${dir?(stato==='ok'?'ok':'warn'):''}">${dir?et[stato]:'Nessuna cartella collegata — i dati restano solo su questo PC'}</div>
+    errore:'⚠ '+esc(errore), manca:'⚠ Il file condiviso non è nella cartella', conflitto:'⚠ Due versioni diverse: scegli quale tenere'};
+  const accesso=!dir?'—':stato==='permesso'?'<button class="btn sm primary" onclick="folderGrant()">Collega</button>'
+    :`<span class="syncdot ${stato==='ok'?'on':'err'}"></span>${esc(dirName)}`;
+  return `<table class="stat"><thead><tr><th>Dove si salvano i dati</th><th>File</th><th>Accesso</th><th>Nome di questo PC</th></tr></thead><tbody><tr>
+      <td><select id="modoSel" style="background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:6px;padding:7px 10px;font-size:13px" onchange="setModo(this.value)">
+        <option value="browser" ${dir?'':'selected'}>Solo questo browser</option>
+        <option value="cartella" ${dir?'selected':''}>Cartella condivisa${scelta?' ('+esc(scelta.name)+')':'…'}</option></select></td>
+      <td>${dir?FILE:'—'}</td><td>${accesso}</td>
+      <td><input value="${esc(DEV.name)}" onchange="setDeviceName(this.value)" style="background:var(--panel2);border:1px solid var(--line);border-radius:6px;padding:7px 10px;width:100%" title="Compare come autore dell'ultimo salvataggio"></td></tr></tbody></table>
+    <div class="fstate ${dir?(stato==='ok'?'ok':'warn'):''}" style="margin-top:10px">${dir?et[stato]:'I dati restano solo su questo PC'}</div>
     ${dir&&pending?'<div class="fstate warn" style="margin-top:8px">⏳ Modifiche non ancora nella cartella: sono salvate su questo PC.</div>':''}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      ${dir?'<button class="btn primary" onclick="folderGrant()">⟲ Aggiorna dalla cartella</button>':''}
-      <button class="btn ${dir?'':'primary'}" onclick="folderLink()">${dir?'Cambia cartella':'🔗 Collega la cartella condivisa'}</button>
-      ${dir?'<button class="btn danger" onclick="folderUnlink()">Scollega</button>':''}
+      <button class="btn ${scelta?'':'primary'}" onclick="folderLink()">📁 ${scelta?'Cambia cartella':'Scegli cartella condivisa'}</button>
+      ${dir?`<button class="btn primary" onclick="folderGrant()">⟲ Sincronizza ora</button>
+      <button class="btn" onclick="caricaCartella()">⭳ Carica dalla cartella</button>`:''}
     </div>
-    ${dir?`<h3 style="margin-top:18px">🛟 Backup</h3>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-        <button class="btn" onclick="makeBackup('manuale').then(ok=>{aggiornaScheda();toast(ok?'Backup creato':'Backup non riuscito')})">＋ Crea backup adesso</button></div>
-      ${backups.length?`<table class="stat"><tbody>${backups.map(n=>`<tr><td>${esc(bkLabel(n))}</td>
-        <td class="num" style="width:1%"><button class="btn sm" onclick="restoreBackup('${esc(n)}')">Ripristina</button></td></tr>`).join('')}</tbody></table>`
-      :'<div class="fstate">Nessun backup ancora. Il primo nasce alla prima modifica del giorno.</div>'}
-      <div class="note-box">Ogni giorno, prima della prima modifica, viene copiato il file com'era. Restano le <b>${BKMAX} copie più recenti</b>.</div>`:''}`;
+    ${dir?`<details class="cfgDet" ${bkAperti?'open':''} ontoggle="bkAperti=this.open"><summary>Copie automatiche (${backups.length})</summary>
+      <p>Ogni giorno, prima della prima modifica, viene copiato il file com'era. Restano le ultime ${BKMAX}.
+        <button class="btn sm" onclick="makeBackup('manuale').then(ok=>{aggiornaScheda();toast(ok?'Backup creato':'Backup non riuscito',ok)})">＋ Crea adesso</button></p>
+      <table class="stat"><tbody>${backups.map(n=>`<tr><td>${esc(bkLabel(n))}</td>
+        <td class="num" style="width:1%"><button class="btn sm" onclick="restoreBackup('${esc(n)}')">Ripristina</button></td></tr>`).join('')}</tbody></table></details>`:''}`;
 }
 
 /* ============================================================
@@ -1048,7 +1122,7 @@ function isDue(i){
 const isToday=i=>slotDate(i).getTime()===today().getTime();
 const fmtDay =i=>{const d=slotDate(i);return d.getDate()+'/'+(d.getMonth()+1)};
 /* Giornate troppo vecchie: bloccate, così le statistiche non cambiano alle spalle di nessuno.
-   Chi ha la password Admin può sempre correggere. */
+   Chi ha la password può sempre correggere. */
 function isLocked(i){
   const n=S.cfg.lockDays;
   if(n==null||n<0||unlocked)return false;
@@ -1175,25 +1249,22 @@ function setView(v){
   vistaCorrente=v;
   viewBoard.style.display=v==='board'?'':'none';
   viewMap.style.display=v==='map'?'':'none';
-  viewAdmin.style.display=v==='admin'?'':'none';
+  const ris=v==='stats'||v==='cfg';              // le due viste dietro password
+  viewAdmin.style.display=ris?'':'none';
   tabBoard.classList.toggle('active',v==='board');
   tabMap.classList.toggle('active',v==='map');
-  tabAdmin.classList.toggle('active',v==='admin');
+  tabStats.classList.toggle('active',v==='stats'); tabCfg.classList.toggle('active',v==='cfg');
+  adminStats.style.display=v==='stats'?'':'none'; adminCfg.style.display=v==='cfg'?'':'none';
   if(v==='map'){ renderMap(); return }
-  if(v==='admin'){lockScreen.style.display=unlocked?'none':'';adminBody.style.display=unlocked?'':'none';
+  if(ris){lockScreen.style.display=unlocked?'none':'';adminBody.style.display=unlocked?'':'none';
     if(unlocked)renderAdmin(); else setTimeout(()=>pwd.focus(),50);}
   else render();
 }
 function tryLogin(){
-  if(pwd.value===PWD){unlocked=true;pwd.value='';pwdErr.textContent='';setView('admin')}
+  if(pwd.value===PWD){unlocked=true;pwd.value='';pwdErr.textContent='';setView(vistaCorrente)}
   else{pwdErr.textContent='Password errata.';pwd.value='';pwd.focus()}
 }
 function logout(){unlocked=false;setView('board')}
-function setAdminTab(t){
-  saStats.classList.toggle('active',t==='stats');saCfg.classList.toggle('active',t==='cfg');
-  adminStats.style.display=t==='stats'?'':'none';adminCfg.style.display=t==='cfg'?'':'none';
-}
-
 function buildHead(){
   buildCols();
   const n=slotCount(),dpw=S.cfg.daysPerWeek;
@@ -1266,7 +1337,7 @@ function render(){
       const sym=isDl&&st==='ok'?'🏁':{vuoto:'·',ok:'✓',lieve:'!',grave:'✕',hold:'⏸',nl:'–'}[st];
       const cc=causeOf(r,i);
       days+=`<td class="day${sep}${isDl?(hit?' dlcell hitcell':' dlcell'):''}">${isDl?`<span class="flag">${hit?'CENTRATA':'▼ DL'}</span>`:''}`
-           +`<div class="${cls}" title="${DAYNAMES[i%7]} ${fmtDay(i)} — ${S.labels[st]}${cc?'\nCausale: '+esc(cc):''}\n${bloc?'🔒 Giornata chiusa: sbloccabile dall\'area Admin':dovuto?'⚠ Da dichiarare':'Clic per scegliere lo stato'}"`
+           +`<div class="${cls}" title="${DAYNAMES[i%7]} ${fmtDay(i)} — ${S.labels[st]}${cc?'\nCausale: '+esc(cc):''}\n${bloc?'🔒 Giornata chiusa: sbloccabile entrando in Impostazioni e dati':dovuto?'⚠ Da dichiarare':'Clic per scegliere lo stato'}"`
            +` onclick="return openPicker(event,${ri},${i})">${sym}${cc?'<s></s>':''}<u></u></div></td>`;
     }
 
@@ -1321,7 +1392,7 @@ function render(){
   tbody.innerHTML=html||`<tr><td colspan="99" style="padding:34px;text-align:center;color:var(--txt2);line-height:1.9">${
     vuotaDavvero
       ? `<b style="color:var(--txt);font-size:14px">Plancia vuota</b><br>Aggiungi il primo job con <b>+ Nuova riga</b> in alto a destra.<br>`
-        +`<span style="font-size:11.5px">Se questa plancia esiste già su un altro PC, collega la stessa cartella condivisa da Admin: i dati si caricano da lì.</span>`
+        +`<span style="font-size:11.5px">Se questa plancia esiste già su un altro PC, collega la stessa cartella condivisa da Impostazioni e dati: i dati si caricano da lì.</span>`
       : vista==='archiviati'?'Nessun job archiviato. Usa 📥 sulla riga, oppure «Archivia i chiusi» per farlo in blocco.'
       : 'Nessuna riga corrisponde ai filtri.'}</td></tr>`;
   renderKpis();
@@ -1709,7 +1780,7 @@ function pickerBody(ri,i,step){
 function openPicker(ev,ri,i){
   if(ev&&ev.preventDefault)ev.preventDefault();
   if(isLocked(i)){ closePicker();
-    toast(`Giornata del ${fmtDay(i)} chiusa da oltre ${S.cfg.lockDays} giorni — entra in Admin per modificarla`);
+    toast(`Giornata del ${fmtDay(i)} chiusa da oltre ${S.cfg.lockDays} giorni — entra in Impostazioni e dati per modificarla`);
     return false; }
   const el=ev&&ev.currentTarget;
   if(pickerEl&&pickerAnchor===el){ closePicker(); return false; }   // riclic = chiudi
@@ -1924,8 +1995,9 @@ const SHIP=`<svg viewBox="0 0 620 400" xmlns="http://www.w3.org/2000/svg" style=
 </svg>`;
 function stopParty(){ const P=document.getElementById('party'); clearTimeout(P._t); P.classList.remove('on'); P.innerHTML=''; }
 function testShip(){ setView('board'); setTimeout(()=>party({job:'PROVA',owner:'—'},{}),120); }
-function toast(msg){
-  const t=document.createElement('div');t.className='toast';t.textContent='⚠ '+msg;
+/** ok = conferma e non avviso: spunta e bordo verde. */
+function toast(msg,ok){
+  const t=document.createElement('div');t.className='toast'+(ok?' ok':'');t.textContent=(ok?'✓ ':'⚠ ')+msg;
   document.body.appendChild(t);setTimeout(()=>t.remove(),4200);
 }
 
@@ -2352,151 +2424,83 @@ function exportStatsCSV(){
    9. ADMIN — IMPOSTAZIONI
    ============================================================ */
 function renderAdmin(){ renderStats(); renderCfg(); }
+/** Impostazioni e dati: poche schede corte. Le spiegazioni lunghe e i comandi rari stanno
+ *  nei riquadri richiudibili, così la pagina si legge in un colpo d'occhio. */
 function renderCfg(){
   const order=['ok','lieve','grave','hold','nl','vuoto'];
   const col={ok:'var(--ok)',lieve:'var(--lieve)',grave:'var(--grave)',hold:'var(--hold)',nl:'var(--nl)',vuoto:'var(--vuoto)'};
+  const opz=(v,l)=>l.map(([k,t])=>`<option value="${k}" ${String(k)===String(v)?'selected':''}>${t}</option>`).join('');
+  const lista=(t,k,id,ph)=>`<div><h4>${t}</h4><div class="chips" id="chips${id}"></div>
+    <div class="addrow"><input id="new${id}" placeholder="${ph}" onkeydown="if(event.key==='Enter')addItem('${k}','new${id}')">
+    <button class="btn" onclick="addItem('${k}','new${id}')" title="Aggiungi">＋</button></div></div>`;
   adminCfg.innerHTML=`
-  <div class="card">
-    <h3>Pesi degli stati</h3><p class="hint">Quanto ogni giornata contribuisce all'avanzamento. 1 = giornata piena.</p>
+  <div class="full cfgTit"><h2>Impostazioni e dati</h2><p>Dove si salvano i dati, elenchi, calendario, backup</p></div>
+
+  <div class="card full"><h3>💾 Dove vengono salvati i dati</h3>
+    <p class="hint">Tutto resta sempre salvato anche nel browser di questo PC. Con la cartella condivisa si carica a ogni apertura e si salva a ogni modifica.</p>
+    <div id="cartellaBox">${schedaCartella()}</div>
+    ${FSOK()?'':'<div class="note-box" style="border-left-color:var(--grave)">Questo browser non apre le cartelle: usa Chrome o Edge.</div>'}
+  </div>
+
+  <div class="card full"><h3>📋 Elenchi</h3><p class="hint">Le voci che si scelgono in plancia.</p>
+    <div class="cfgCol">
+      ${lista('Piazzole','piazzole','Piazzole','Es. Area 9')}
+      ${lista('Operatori','owners','Owners','Cognome')}
+      ${lista('Famiglie','famiglie','Famiglie','Es. Bilge')}
+      ${lista('Causali di anomalia','causali','Causali','Es. Attesa carroponte')}
+    </div></div>
+
+  <div class="card"><h3>📅 Calendario e regole</h3><p class="hint">Valgono per tutto il reparto.</p>
+    <div class="field"><label>Nome reparto</label><input value="${esc(S.cfg.title)}" oninput="setCfg('title',this.value)"></div>
+    <div class="field"><label>Lunedì settimana 1</label><input type="date" value="${S.cfg.startDate}" onchange="setCfg('startDate',this.value);render()"></div>
+    <div class="field"><label>Settimane visibili</label><select onchange="setCfg('weeks',+this.value);render()">${opz(S.cfg.weeks,[[1,1],[2,2],[3,3],[4,4]])}</select></div>
+    <div class="field"><label>Giorni lavorativi</label><select onchange="setCfg('daysPerWeek',+this.value);render()">${opz(S.cfg.daysPerWeek,[[5,'Lun – Ven'],[6,'Lun – Sab'],[7,'Lun – Dom']])}</select></div>
+    <div class="field"><label>Cambio settimana</label><select onchange="setCfg('autoRotate',this.value==='1')">${opz(S.cfg.autoRotate?1:0,[[1,'Automatico'],[0,'Solo manuale']])}</select></div>
+    <div class="field"><label>Tolleranza ritardo (%)</label><input type="number" min="0" max="50" value="${S.cfg.tolerance}" onchange="setCfg('tolerance',+this.value)"></div>
+    <div class="field"><label>Dichiarazione giornate</label><select onchange="setCfg('declareLag',+this.value);render()">${opz(S.cfg.declareLag??1,[[0,'Stesso giorno'],[1,'Il giorno dopo (consigliato)'],[2,'Due giorni dopo']])}</select></div>
+    <div class="field"><label>Blocca giornate oltre</label><select onchange="setCfg('lockDays',+this.value);render()">${opz(S.cfg.lockDays<0?-1:S.cfg.lockDays,[[-1,'Nessun blocco'],[0,'Ieri e prima'],[2,'2 giorni'],[7,'7 giorni'],[14,'14 giorni']])}</select></div>
+    <div class="field"><label>🚢 Passa la nave</label><select onchange="setCfg('strictParty',this.value==='1')">${opz(S.cfg.strictParty?1:0,[[0,'Deadline verde entro il giorno'],[1,'Verde e settimana senza anomalie']])}</select>
+      <button class="btn sm" onclick="testShip()">▶ Prova</button></div>
+    <details class="cfgDet"><summary>Cosa significano</summary>
+      <p><b>Tolleranza:</b> la riga è IN RITARDO quando l'avanzamento reale scende sotto quello atteso oltre questa soglia.</p>
+      <p><b>Dichiarazione il giorno dopo:</b> se al mattino dichiari la giornata di ieri, la cella di oggi non risulta mancante e una consegna di ieri segnata stamattina è puntuale. Cambiando la regola si ricalcola anche lo storico.</p>
+      <p><b>Blocco:</b> le giornate più vecchie diventano di sola lettura. Dopo aver inserito la password restano modificabili.</p>
+      <p><b>Cambio settimana:</b> quando la settimana 1 è passata finisce nello storico e la plancia avanza di 7 giorni.</p>
+      <p><b>Nave:</b> passa solo se la cella di deadline è verde entro quel giorno.</p></details>
+  </div>
+
+  <div class="card"><h3>🎨 Stati e pesi</h3><p class="hint">Quanto vale ogni giornata nell'avanzamento: 1 = giornata piena.</p>
     ${order.map(k=>`<div class="wgrid"><div class="sw" style="background:${col[k]}"></div>
       <input value="${esc(S.labels[k])}" onchange="setLabel('${k}',this.value)">
       <input type="number" step="0.05" min="0" max="1" value="${S.weights[k]}" style="width:82px"
         onchange="setWeight('${k}',parseFloat(this.value)||0)" ${SOSPESI.includes(k)?'disabled title="Escluso dal calcolo"':''}></div>`).join('')}
-    <div class="note-box"><b>Formula:</b> <code>% = Σ(pesi giorni fino a deadline) ÷ n° giorni utili</code><br>
-      I giorni <b>Non lavorato</b> e <b>In fermo</b> escono dal denominatore, non pesano zero:
-      restando dentro farebbero salire l'avanzamento atteso mentre quello reale è fermo.</div>
-    <div class="note-box" style="border-left-color:var(--hold)">
-      <b>⏸ In fermo (On Hold).</b> La produzione è sospesa per causa maggiore e riprenderà in data da definirsi.
-      Le giornate in fermo <b>non generano ritardo</b> e <b>non contano come ripianificazione</b>: la riga mostra
-      <b>IN FERMO</b> al posto di <b>IN RITARDO</b> e la consegna smette di essere marcata come scaduta.
-      Vengono però contate e attribuite a una causale, e le trovi in Performance sotto <b>Fermi produzione</b>,
-      separate dalle anomalie perché sono cose diverse: un'anomalia è lavoro fatto male, un fermo è lavoro non fatto affatto.</div>
-    <button class="btn sm" style="margin-top:12px" onclick="resetWeights()">Ripristina pesi standard</button>
+    <button class="btn sm" style="margin-top:10px" onclick="resetWeights()">Ripristina pesi standard</button>
+    <details class="cfgDet"><summary>Come si calcola</summary>
+      <p><code>% = somma dei pesi fino alla deadline ÷ giornate utili</code></p>
+      <p><b>Non lavorato</b> e <b>In fermo</b> non contano fra le giornate utili. I fermi non generano ritardo né ripianificazioni, ma si contano a parte in Performance.</p></details>
   </div>
 
-  <div class="card"><h3>Piazzole</h3><p class="hint">Elenco della colonna PIAZZOLA.</p>
-    <div class="chips" id="chipsPiazzole"></div>
-    <div class="addrow"><input id="newPiazzola" placeholder="Es. Area 9 / Pressatura" onkeydown="if(event.key==='Enter')addItem('piazzole','newPiazzola')">
-    <button class="btn primary" onclick="addItem('piazzole','newPiazzola')">Aggiungi</button></div></div>
-
-  <div class="card"><h3>Utenti / Job Owner</h3><p class="hint">Elenco della colonna OWNER.</p>
-    <div class="chips" id="chipsOwners"></div>
-    <div class="addrow"><input id="newOwner" placeholder="Cognome operatore" onkeydown="if(event.key==='Enter')addItem('owners','newOwner')">
-    <button class="btn primary" onclick="addItem('owners','newOwner')">Aggiungi</button></div></div>
-
-  <div class="card"><h3>Famiglie di prodotto</h3>
-    <p class="hint">Elenco della colonna FAMIGLIA. Raggruppa i job per tipologia.</p>
-    <div class="chips" id="chipsFamiglie"></div>
-    <div class="addrow"><input id="newFamiglia" placeholder="Es. Bilge, Alfa Pure, FCM" onkeydown="if(event.key==='Enter')addItem('famiglie','newFamiglia')">
-    <button class="btn primary" onclick="addItem('famiglie','newFamiglia')">Aggiungi</button></div>
-    <div class="note-box">In Performance puoi raggruppare le statistiche per famiglia: scopri quale tipologia
-      di prodotto genera più ritardi e giornate perse.</div></div>
-
-  <div class="card full"><h3>🔎 Indagine su un job</h3>
-    <p class="hint">Trova tutte le tracce di un job e spiega dove si vede e perché.</p>
-    <div class="addrow"><input id="cercaJob" placeholder="Numero job, es. 9232" onkeydown="if(event.key==='Enter')indaga()">
-      <button class="btn primary" onclick="indaga()">Cerca</button>
-      <button class="btn" onclick="cercaOvunque()" title="Cerca in ogni campo">🔬 Cerca ovunque</button></div>
-    <div id="esitoIndagine"></div><div id="esitoProfondo"></div>
-  </div>
-
-  <div class="card"><h3>Causali di anomalia</h3>
-    <p class="hint">Proposte quando marchi una giornata come lieve o grave. Alimentano il Pareto.</p>
-    <div class="chips" id="chipsCausali"></div>
-    <div class="addrow"><input id="newCausale" placeholder="Es. Attesa carroponte" onkeydown="if(event.key==='Enter')addItem('causali','newCausale')">
-    <button class="btn primary" onclick="addItem('causali','newCausale')">Aggiungi</button></div>
-    <div class="note-box">Tieni l'elenco corto: 6–10 voci ben distinte producono un Pareto leggibile, venti voci lo diluiscono e non decidi più niente.</div></div>
-
-  <div class="card"><h3>Calendario &amp; soglie</h3><p class="hint">Definisce le colonne giorno e il calcolo del ritardo.</p>
-    <div class="field"><label>Nome reparto</label><input value="${esc(S.cfg.title)}" oninput="setCfg('title',this.value)"></div>
-    <div class="field"><label>Lunedì settimana 1</label><input type="date" value="${S.cfg.startDate}" onchange="setCfg('startDate',this.value);render()"></div>
-    <div class="field"><label>Settimane visibili</label><select onchange="setCfg('weeks',+this.value);render()">
-      ${[1,2,3,4].map(v=>`<option value="${v}" ${S.cfg.weeks===v?'selected':''}>${v}</option>`).join('')}</select></div>
-
-    <div class="field"><label>Giorni lavorativi</label><select onchange="setCfg('daysPerWeek',+this.value);render()">
-      <option value="5" ${S.cfg.daysPerWeek===5?'selected':''}>Lun – Ven</option>
-      <option value="6" ${S.cfg.daysPerWeek===6?'selected':''}>Lun – Sab</option>
-      <option value="7" ${S.cfg.daysPerWeek===7?'selected':''}>Lun – Dom</option></select></div>
-    <div class="field"><label>Tolleranza ritardo (%)</label><input type="number" min="0" max="50" value="${S.cfg.tolerance}" onchange="setCfg('tolerance',+this.value)"></div>
-    <div class="field"><label>Dichiarazione differita</label><select onchange="setCfg('declareLag',+this.value);render()">
-      <option value="0" ${(S.cfg.declareLag??1)===0?'selected':''}>Stesso giorno</option>
-      <option value="1" ${(S.cfg.declareLag??1)===1?'selected':''}>Il giorno dopo (consigliato)</option>
-      <option value="2" ${(S.cfg.declareLag??1)===2?'selected':''}>Due giorni dopo</option></select></div>
-    <div class="field"><label>Blocca giornate oltre</label><select onchange="setCfg('lockDays',+this.value);render()">
-      <option value="-1" ${S.cfg.lockDays<0?'selected':''}>Nessun blocco</option>
-      <option value="0" ${S.cfg.lockDays===0?'selected':''}>Ieri e prima</option>
-      <option value="2" ${S.cfg.lockDays===2?'selected':''}>2 giorni</option>
-      <option value="7" ${S.cfg.lockDays===7?'selected':''}>7 giorni</option>
-      <option value="14" ${S.cfg.lockDays===14?'selected':''}>14 giorni</option></select></div>
-    <div class="note-box">La riga è <b>IN RITARDO</b> quando l'avanzamento reale scende sotto quello atteso alla data odierna, oltre la tolleranza.</div>
-    <div class="note-box">La <b>puntualità</b> viene ricalcolata ogni volta da data di consegna e data di chiusura,
-      con la regola di dichiarazione differita attuale: cambiando la regola, anche lo storico si riallinea da solo.
-      La trovi come <b>OTD</b> nella scheda Performance.</div>
-    <div class="note-box"><b>Dichiarazione differita</b>: se aggiorni la lavagna al mattino dichiarando la giornata precedente,
-      lascia <b>Il giorno dopo</b>. La cella di oggi non risulta mancante, l'avanzamento atteso si ferma a ieri e una consegna
-      di ieri marcata stamattina conta come <b>puntuale</b>, non in ritardo. Le celle arretrate ancora vuote si segnalano
-      con il bordo arancione tratteggiato.</div>
-    <div class="note-box"><b>Blocco giornate</b>: le celle più vecchie della soglia diventano di sola lettura per gli operatori,
-      così una correzione tardiva non sposta statistiche già consolidate. <b>Da quest'area Admin restano sempre modificabili</b>,
-      quindi una correzione legittima è a due clic di distanza.</div>
-    <div class="note-box"><b>Date libere.</b> Inizio e consegna si scelgono su un calendario senza limiti, avanti e indietro
-      di mesi, e <b>non modificano la finestra mostrata</b>. Se la consegna cade oltre le settimane visibili, la riga segna
-      <b>fra N g ⟶</b>: la sua cella comparirà quando la plancia scorrerà fin lì, ed è allora che potrai marcarla verde.
-      Le giornate fuori vista contano comunque nel calcolo dell'avanzamento.</div>
-  </div>
-
-  <div class="card"><h3>🚢 Festa deadline</h3>
-    <p class="hint">Quando far attraversare la nave.</p>
-    <div class="field"><label>Condizione</label><select onchange="setCfg('strictParty',this.value==='1')">
-      <option value="0" ${!S.cfg.strictParty?'selected':''}>Deadline VERDE entro il giorno</option>
-      <option value="1" ${S.cfg.strictParty?'selected':''}>Deadline verde + settimana senza anomalie</option>
-    </select></div>
-    <div class="note-box">
-      <b>Passa la nave</b> solo se marchi la cella del giorno di deadline come <b>Completato (verde)</b> entro quel giorno.<br>
-      Deadline marcata <b>lieve</b> o <b>grave</b> → job chiuso, tag arancione, nessuna festa.<br>
-      Deadline messa in verde <b>dopo</b> la sua data → conta come consegna in ritardo, nessuna festa.
-    </div>
-    <button class="btn primary" style="margin-top:12px" onclick="testShip()">▶ Prova l'animazione</button>
-  </div>
-
-  <div class="card full"><h3>🔄 Cartella condivisa</h3>
-    <p class="hint">Un solo file per tutto il reparto, <code>${FILE}</code>: si carica all'apertura e si salva a ogni modifica.</p>
-    <div id="cartellaBox">${schedaCartella()}</div>
-    <div class="field" style="margin-top:14px"><label>Nome di questa postazione</label>
-      <input value="${esc(DEV.name)}" onchange="setDeviceName(this.value)" placeholder="Es. PC Capoturno"></div>
-    <div class="note-box"><b>Come funziona.</b> Aprendo la plancia si carica l'ultimo salvataggio. Chi consulta non scrive niente.
-      Una plancia lasciata aperta resta ferma ai dati caricati: premi <b>⟲ Aggiorna</b> in alto per ricaricarli.
-      Se il file è cambiato mentre modificavi, non viene sovrascritto: ti viene chiesto quale versione tenere.</div>
-    <div class="note-box"><b>Richiede Chrome o Edge.</b> ${FSOK()?'':'<span style="color:var(--grave)">Questo browser non lo supporta.</span>'}
-      All'apertura il browser può chiedere conferma per la cartella: premi <b>Carica dalla cartella</b>.
-      Su OneDrive o SharePoint usa la cartella sincronizzata sul PC, con <b>«Mantieni sempre su questo dispositivo»</b>.</div>
-  </div>
-
-  <div class="card"><h3>Dati e storico</h3><p class="hint">Backup manuali ed esportazioni.</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap">
+  <div class="card full"><h3>🗂️ Backup e dati</h3>
+    <p class="hint">Importare sostituisce la plancia. Con la cartella collegata viene salvata prima una copia.</p>
+    <div class="cfgBtn">
       <button class="btn primary" onclick="exportJSON()">⭳ Backup JSON</button>
       <button class="btn" onclick="impFile.click()">⭱ Importa JSON</button>
-      <button class="btn" onclick="exportCSV()">⭳ Esporta plancia CSV</button>
+      <button class="btn" onclick="exportCSV()">⭳ Esporta CSV</button>
       <input type="file" id="impFile" accept=".json" style="display:none" onchange="importJSON(this)">
     </div>
-    <div class="field" style="margin-top:14px"><label>Rotazione automatica</label>
-      <select onchange="setCfg('autoRotate',this.value==='1')">
-        <option value="1" ${S.cfg.autoRotate?'selected':''}>Sì — allinea da sola all'apertura</option>
-        <option value="0" ${!S.cfg.autoRotate?'selected':''}>No — solo manuale</option></select></div>
-    <div class="note-box"><b>Importa JSON</b> sostituisce la plancia, anche nella cartella condivisa.
-      Prima viene salvato un backup dello stato attuale.</div>
-    <div class="note-box"><b>Rotazione:</b> quando la settimana 1 è tutta passata viene archiviata (i giorni finiscono nello storico statistiche) e la plancia scorre avanti di 7 giorni, così le date non restano mai indietro.</div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
-      <button class="btn" onclick="rotateWeek()">⟳ Avanza di una settimana</button>
-      <button class="btn" onclick="loadSeed()">🧪 Righe di esempio</button>
-      <button class="btn" onclick="demoData()">🧪 Storico dimostrativo</button>
-      <button class="btn danger" onclick="clearHistory()">✕ Cancella storico</button>
-      <button class="btn danger" onclick="wipe()">✕ Azzera tutto</button>
-    </div>
-    <div class="note-box" style="border-left-color:var(--lieve)">
-      <b>Nota sulla password:</b> protegge da accessi occasionali sul monitor di reparto, non è cifratura.
-      Chi apre il file con un editor di testo può leggerla. Per dati sensibili tieni il file in una cartella con permessi limitati.
-    </div>
+    <details class="cfgDet"><summary>Cerca un job in tutti i dati</summary>
+      <div class="addrow" style="margin-top:8px"><input id="cercaJob" placeholder="Numero job, es. 9232" onkeydown="if(event.key==='Enter')indaga()">
+        <button class="btn primary" onclick="indaga()">Cerca</button>
+        <button class="btn" onclick="cercaOvunque()" title="Cerca in ogni campo">Cerca ovunque</button></div>
+      <div id="esitoIndagine"></div><div id="esitoProfondo"></div></details>
+    <details class="cfgDet"><summary>Manutenzione</summary>
+      <div class="cfgBtn" style="margin-top:8px">
+        <button class="btn" onclick="rotateWeek()">⟳ Avanza di una settimana</button>
+        <button class="btn" onclick="loadSeed()">Righe di esempio</button>
+        <button class="btn" onclick="demoData()">Storico dimostrativo</button>
+        <button class="btn danger" onclick="clearHistory()">✕ Cancella storico</button>
+        <button class="btn danger" onclick="wipe()">✕ Azzera tutto</button></div>
+      <p>La password evita accessi occasionali, non è una cifratura: per dati riservati limita i permessi della cartella.</p></details>
   </div>`;
   chips('chipsPiazzole','piazzole'); chips('chipsFamiglie','famiglie'); chips('chipsOwners','owners'); chips('chipsCausali','causali');
 }
@@ -2576,7 +2580,7 @@ function doveCompare(r){
   const nota=S.piazzole.includes(r.piazzola);
   let inM=true, pm=[];
   if(r.arch){ inM=false; pm.push('archiviata: la pianta mostra solo i job attivi') }
-  else if(!nota){ inM=false; pm.push(`la piazzola «${esc(r.piazzola||'(vuota)')}» non è nell'elenco di Admin, quindi non ha un ormeggio`) }
+  else if(!nota){ inM=false; pm.push(`la piazzola «${esc(r.piazzola||'(vuota)')}» non è nell'elenco delle Impostazioni, quindi non ha un ormeggio`) }
   else {
     const fm=(typeof fMap!=='undefined'&&fMap.value)||'';
     if(fm){ const ok={corso:c.inCorso,nonini:!c.iniziato,late:c.late,fermo:c.inFermo}[fm];
@@ -2611,7 +2615,7 @@ function tracceProfonde(q){
   S.jobLog.forEach(j=>g(j.job,'Storico chiusure',`chiuso il ${j.closed}`,['log',j.rid,j.closed]));
   (S.archive||[]).forEach(e=>g(e.j,'Evento archiviato',`del ${e.d}`,['evento',e.u]));
   [['piazzole','piazzole'],['famiglie','famiglie'],['owners','operatori'],['causali','causali']]
-    .forEach(([k,et])=>(S[k]||[]).forEach(v=>g(v,'Elenco '+et,'anagrafica di Admin',['lista',k,v])));
+    .forEach(([k,et])=>(S[k]||[]).forEach(v=>g(v,'Elenco '+et,'anagrafica',['lista',k,v])));
   Object.keys(S.layout||{}).forEach(k=>{ if(!S.piazzole.includes(k)) g(k,'Ormeggio orfano in pianta','disposizione',['layout',k]) });
   return t;
 }
@@ -2744,7 +2748,7 @@ function importJSON(inp){
     let p; try{ p=interpreta(e.target.result).s }catch(err){ return alert('File non valido.') }
     if(!confirm(`Importare ${p.rows.length} job?\n\nSostituiscono i ${S.rows.length} attuali`+(dir?', anche nella cartella condivisa.':'.')))return;
     if(dir&&!await makeBackup('import')&&!confirm('Non riesco a salvare prima un backup nella cartella.\nImportare comunque?'))return;
-    applyImport(p); toast(`Importati ${S.rows.length} job`);
+    applyImport(p); toast(`Importati ${S.rows.length} job`,true);
   };
   rd.readAsText(f);inp.value='';
 }
@@ -3033,9 +3037,6 @@ function renderMap(){
       <button class="btn sm" onclick="fMap.value='';renderMap()">Mostra tutti</button></div>`;
   mapCanvas.innerHTML=html;
   mapCanvas.style.height=(Math.max(maxY,120)+(filtro&&nascosti?86:34))+'px';
-  const bs=document.getElementById('btnShotDir');
-  if(bs){ const c=cartellaPng(); bs.textContent=c?'📁 '+c.name:'📁 Cartella immagini';
-    bs.title=(c?'Plancia.png viene salvata qui. ':'')+'Clic per scegliere un\'altra cartella' }
   renderMapKpis();
 }
 function renderMapKpis(){
@@ -3136,36 +3137,15 @@ function svgToPng(svg,scala){
     img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);
   });
 }
-let shotDir=null, shotName='';
-async function shotFolder(){
-  if(!FSOK())return alert('La scelta della cartella richiede Chrome o Edge.\nCon altri browser l\'immagine viene scaricata nei Download.');
-  try{
-    shotDir=await window.showDirectoryPicker({mode:'readwrite'});
-    shotName=shotDir.name; await idb('readwrite',s=>s.put(shotDir,'shotdir'));
-    renderMap();
-  }catch(e){ if(e.name!=='AbortError')alert('Cartella non impostata: '+e.message) }
-}
-/** Ritrova la cartella scelta anche se il browser vuole riconfermare il permesso: lo si
- *  chiede al clic su «Salva». Scartarla qui faceva dire «nessuna cartella» a chi l'aveva scelta. */
-async function shotRestore(){
-  if(!FSOK())return;
-  try{ const h=await idb('readonly',s=>s.get('shotdir'));
-    if(h&&!shotDir){ shotDir=h; shotName=h.name; if(vistaCorrente==='map')renderMap() } }catch(e){}
-}
-/** Dove va la pianta: la cartella immagini se è stata scelta, altrimenti quella condivisa. */
-const cartellaPng=()=>shotDir||dir;
+/* La pianta va nella stessa cartella dei dati; senza cartella, nei Download. */
 async function mapShot(){
   try{
     /* Nome fisso: ogni scatto sovrascrive il precedente, così il percorso del file
        resta sempre lo stesso e si può richiamare da un monitor o da un documento. */
     const nome='Plancia.png';
-    if(!cartellaPng()&&FSOK()){
-      if(confirm('Nessuna cartella collegata.\n\nOK = scegli adesso dove salvare le piante\nAnnulla = scarica una sola volta nei Download'))
-        await shotFolder();
-    }
     /* Il permesso si chiede subito: il browser lo concede solo a ridosso del clic,
        e generare l'immagine può richiedere qualche secondo. */
-    const cart=cartellaPng(); let permesso=false;
+    const cart=dir; let permesso=false;
     if(cart)try{ permesso=await cart.queryPermission(RW)==='granted'||await cart.requestPermission(RW)==='granted' }catch(e){}
     const blob=await svgToPng(mapSvg(),2);
     if(cart){
@@ -3174,12 +3154,12 @@ async function mapShot(){
         const fh=await cart.getFileHandle(nome,{create:true});
         const w=await fh.createWritable({keepExistingData:false});
         await w.write(blob); await w.close();
-        toast(`${nome} aggiornata in «${cart.name}»`); return;
+        toast(`${nome} aggiornata in «${cart.name}»`,true); return;
       }catch(e){ toast(`Non riesco a scrivere in «${cart.name}» (${humanErr(e)}): scarico nei Download`); }
     }
     const a=document.createElement('a');
     a.href=URL.createObjectURL(blob); a.download=nome; a.click(); URL.revokeObjectURL(a.href);
-    toast('Immagine scaricata: '+nome);
+    toast('Immagine scaricata: '+nome,true);
   }catch(e){ alert('Immagine non creata: '+e.message) }
 }
 
@@ -3355,7 +3335,7 @@ document.body.classList.toggle('light',S.cfg.theme==='light');
    prima, lo sono anche dopo. */
 { const pari=!modificato(); if(scorriSeServe()){ if(pari)BASE.l=improntaDati(S); persisti() } }
 render();
-folderRestore(); shotRestore();
+folderRestore();
 setInterval(syncBadgeUpdate,60000);              // solo per l'avviso «dati di ieri»: non rilegge la cartella
 document.addEventListener('visibilitychange',()=>{ if(document.hidden&&pushTimer){ clearTimeout(pushTimer); pushTimer=null; allinea() } });
 window.addEventListener('beforeunload',e=>{ if(dir&&pending){ e.preventDefault(); e.returnValue='' } });
