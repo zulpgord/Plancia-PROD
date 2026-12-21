@@ -8,7 +8,7 @@
 :root{
   --bg:#0f1419; --panel:#161d26; --panel2:#1c2530; --line:#2a3644;
   --txt:#e6edf3; --txt2:#8b9aad; --accent:#3b82f6; --gold:#fbbf24;
-  --ok:#22c55e; --lieve:#f59e0b; --grave:#ef4444; --vuoto:#33414f; --nl:#4b5563; --hold:#8b5cf6;
+  --ok:#22c55e; --lieve:#f59e0b; --grave:#ef4444; --vuoto:#33414f; --nl:#4b5563;
   --radius:8px;
 }
 body.light{
@@ -138,11 +138,10 @@ td.day.hitcell .flag{color:var(--ok)}
 .st:active{transform:scale(.94)}
 /* caret: la cella si comporta come una tendina */
 .st u{position:absolute;right:3px;bottom:2px;width:0;height:0;border-left:3.5px solid transparent;border-right:3.5px solid transparent;border-top:4.5px solid rgba(0,0,0,.5)}
-.st.grave u,.st.nl u,.st.hold u{border-top-color:rgba(255,255,255,.75)}
+.st.grave u,.st.nl u{border-top-color:rgba(255,255,255,.75)}
 .st.vuoto u{border-top-color:var(--txt2)}
 .st.ok{background:var(--ok)} .st.lieve{background:var(--lieve)}
 .st.grave{background:var(--grave);color:#fff} .st.nl{background:var(--nl);color:#fff}
-.st.hold{background:var(--hold);color:#fff}
 .st.vuoto{color:transparent}
 .st.dl{border:2px solid var(--accent);box-shadow:0 0 9px rgba(59,130,246,.75)}
 .st.today{outline:2px dashed var(--gold);outline-offset:1px}
@@ -185,9 +184,8 @@ td.day.hitcell .flag{color:var(--ok)}
 .pk.back{border-top:1px solid var(--line);border-radius:0 0 6px 6px;margin-top:4px;color:var(--txt2);font-size:12px;justify-content:center}
 /* pallino = causale registrata */
 .st s{position:absolute;left:3px;top:3px;width:5px;height:5px;border-radius:50%;background:rgba(0,0,0,.55)}
-.st.grave s,.st.hold s{background:#fff}
+.st.grave s{background:#fff}
 .sw-ok{background:var(--ok)} .sw-lieve{background:var(--lieve)} .sw-grave{background:var(--grave)}
-.sw-hold{background:var(--hold)}
 .sw-nl{background:var(--nl)} .sw-vuoto{background:var(--vuoto)}
 
 /* progress */
@@ -199,8 +197,6 @@ td.day.hitcell .flag{color:var(--ok)}
 .plabel b{font-size:12px;color:var(--txt)}
 .tag{font-size:9.5px;padding:1px 5px;border-radius:99px;font-weight:800;letter-spacing:.3px;white-space:nowrap}
 .tag.late{background:var(--grave);color:#fff}
-.tag.hold{background:var(--hold);color:#fff}
-.fill.hold{background:var(--hold)}
 .tag.ontrack{background:var(--ok);color:#0b0f14}
 .tag.done{background:var(--accent);color:#fff}
 .iconbtn{background:none;border:0;cursor:pointer;color:var(--txt2);padding:3px 4px;border-radius:4px;font-size:14px}
@@ -476,7 +472,6 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
       <option value="">Tutti gli stati</option>
       <option value="corso">▶ In lavorazione</option>
       <option value="nonini">⏸ Non iniziati</option>
-      <option value="fermo">⏸ Solo in fermo (On Hold)</option>
       <option value="late">Solo in ritardo</option>
       <option value="anom">Solo con anomalie</option>
       <option value="done">Solo consegnati</option>
@@ -487,7 +482,6 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
       <span><i class="dot" style="background:var(--ok)"></i>Completato</span>
       <span><i class="dot" style="background:var(--lieve)"></i>An. lieve</span>
       <span><i class="dot" style="background:var(--grave)"></i>An. grave</span>
-      <span><i class="dot" style="background:var(--hold)"></i>In fermo</span>
       <span><i class="dot" style="background:var(--nl)"></i>Non lavorato</span>
       <span style="color:var(--accent);font-weight:700">▣ DEADLINE</span>
       <span style="border-left:1px solid var(--line);padding-left:12px"><b>Clic sulla cella = tendina stati</b></span>
@@ -515,7 +509,6 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
       <option value="">Tutti i job</option>
       <option value="corso">▶ Solo in lavorazione</option>
       <option value="nonini">⏸ Solo non iniziati</option>
-      <option value="fermo">⏸ Solo in fermo (On Hold)</option>
       <option value="late">Solo in ritardo</option>
     </select>
     <span id="mapHint" style="font-size:11.5px;color:var(--txt2)">Clic su un ormeggio per aprire, archiviare o eliminare i suoi job</span>
@@ -524,7 +517,6 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
       <span><i class="dot" style="background:var(--ok)"></i>Completato</span>
       <span><i class="dot" style="background:var(--lieve)"></i>Anomalia lieve</span>
       <span><i class="dot" style="background:var(--grave)"></i>Anomalia grave</span>
-      <span><i class="dot" style="background:var(--hold)"></i>In fermo</span>
       <span><i class="dot" style="background:var(--nl)"></i>Non dichiarato / libera</span>
     </div>
   </div>
@@ -571,10 +563,7 @@ body.tv .cellinput,body.tv .dlwrap select{border-color:transparent!important;bac
 const KEY='planciaAssemblyProd_v2', PWD='pierolovelove';
 const DAYNAMES=['lunedì','martedì','mercoledì','giovedì','venerdì','sabato','domenica'];
 const DAYSHORT=['LUN','MAR','MER','GIO','VEN','SAB','DOM'];
-const STATI=['vuoto','ok','lieve','grave','hold','nl'];
-/* Stati che sospendono il lavoro: escono dal conteggio invece di pesare zero.
-   «hold» è un fermo per causa maggiore, «nl» una giornata non lavorata. */
-const SOSPESI=['hold','nl'];
+const STATI=['vuoto','ok','lieve','grave','nl'];
 const MESI=['Gen','Feb','Mar','Apr','Mag','Giu','Lug','Ago','Set','Ott','Nov','Dic'];
 
 const iso=d=>{const x=new Date(d);x.setHours(12,0,0,0);return x.toISOString().slice(0,10)};
@@ -588,11 +577,9 @@ const DEFCOLW={piazzola:146,job:214,start:120,deadline:132,prog:170,tag:100,day:
 
 function defaults(){return{
   cfg:{title:'Reparto Assembly',startDate:mondayOfThisWeek(),weeks:2,daysPerWeek:6,tolerance:10,theme:'dark',
-       strictParty:false,autoRotate:true,dlWeeks:3,epoch:0,lockDays:7,declareLag:1,dotPeriod:'mese',
-       netKind:'rete',pollSec:5,colw:{...DEFCOLW}},
-  weights:{vuoto:0,ok:1,lieve:0.5,grave:0,hold:0,nl:0},
-  labels:{vuoto:'Da fare',ok:'Completato',lieve:'Anomalia lieve',grave:'Anomalia grave',
-          hold:'In fermo (On Hold)',nl:'Non lavorato'},
+       strictParty:false,autoRotate:true,dlWeeks:3,epoch:0,lockDays:7,declareLag:1,dotPeriod:'mese',colw:{...DEFCOLW}},
+  weights:{vuoto:0,ok:1,lieve:0.5,grave:0,nl:0},
+  labels:{vuoto:'Da fare',ok:'Completato',lieve:'Anomalia lieve',grave:'Anomalia grave',nl:'Non lavorato'},
   piazzole:['1','4','5','8','Area 7 (5S)','Pressatura'],
   owners:['Ermini','Dollarini','Caforio','Micalizzi','Postini','Eddy','Gigi','Giuliano','Diego'],
   famiglie:['Bilge','Alfa Pure','FCM'],
@@ -721,19 +708,8 @@ function touchAll(){
    ============================================================ */
 /* ---- EPOCA: una postazione può dichiarare "questa è la versione ufficiale".
    Serve quando si ripristina un backup: senza, la fusione rimetterebbe in circolo
-   tutto ciò che le altre postazioni hanno ancora nei propri file.
-
-   L'epoca vale però solo per una FINESTRA DI TEMPO. Fuori da quella finestra torna
-   la fusione normale campo per campo. Il motivo è concreto: una postazione con epoca
-   superiore ignora in silenzio tutte le altre, e se quelle non riescono a leggere il
-   suo file — permesso perso, condivisione caduta, cartella sbagliata — il
-   disallineamento non si chiude più da solo e nessuno se ne accorge. Mezz'ora è
-   abbondante perché un ripristino si propaghi; dopo, meglio riunirsi che restare
-   separati. ---- */
-const EPOCAGRACE=30*60*1000;
+   tutto ciò che le altre postazioni hanno ancora nei propri file. ---- */
 const epochOf=x=>((x&&x.cfg&&x.cfg.epoch)||0);
-/* L'epoca è una marcatura logica: diviso TSCALE torna il millisecondo reale. */
-const epocaViva=e=>e>0&&(Date.now()-Math.floor(e/TSCALE))<EPOCAGRACE;
 function bumpEpoch(){ S.cfg.epoch=nowT(); touchCfg('epoch'); touchAll(); }
 
 function mergeInto(A,B){
@@ -746,11 +722,8 @@ function mergeInto(A,B){
   (B.jobLog||[]).forEach(j=>seenT(j.t||0));
 
   const ea=epochOf(A), eb=epochOf(B);
-  /* Fuori dalla finestra di validità l'epoca non comanda più: si fonde campo per campo
-     come fra pari, e l'epoca stessa si allinea con la regola normale del più recente. */
-  const comanda=epocaViva(Math.max(ea,eb));
-  if(comanda&&ea>eb) return;              // l'altra postazione è di un'epoca superata: la ignoro
-  if(comanda&&eb>ea){                     // è stata dichiarata una nuova versione ufficiale: la adotto in blocco
+  if(ea>eb) return;                       // l'altra postazione è di un'epoca superata: la ignoro
+  if(eb>ea){                              // è stata dichiarata una nuova versione ufficiale: la adotto in blocco
     const cp=o=>JSON.parse(JSON.stringify(o));
     A.cfg=cp(B.cfg||{}); A.cfg.colw=Object.assign({...DEFCOLW},(B.cfg||{}).colw||{});
     ['weights','labels','piazzole','famiglie','owners','causali','layout','devs'].forEach(k=>{ if(B[k])A[k]=cp(B[k]) });
@@ -855,38 +828,6 @@ let DEV=myDevice(); SALT=devSalt(DEV.id);
 function setDeviceName(n){ DEV.name=(n||'').trim()||DEV.name; try{localStorage.setItem(DEVKEY,JSON.stringify(DEV))}catch(e){} pushNow(true) }
 const myFile=()=>`plancia_${DEV.id}.json`;
 const isConflict=n=>/conflit|conflict|\(\d+\)\.json$|-copia|copy\.json$/i.test(n);
-
-/* ---- IMPRONTA DEI DATI ----------------------------------------------------
-   Otto caratteri che riassumono tutto il contenuto condiviso. Due postazioni
-   con la stessa impronta hanno la stessa plancia, punto: non serve confrontare
-   riga per riga né fidarsi del fatto che "la cartella è collegata".
-   È la risposta diretta a «collego la cartella ma non vedo gli stessi dati». */
-function stateHash(st){
-  const o=st||S; let h=0x811c9dc5;
-  const put=s=>{ s=String(s==null?'':s);
-    for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0 } };
-  (o.rows||[]).slice().sort((a,b)=>a.id<b.id?-1:a.id>b.id?1:0).forEach(r=>{
-    put(r.id); put(r.job); put(r.piazzola); put(r.famiglia);
-    put((r.owners||[]).join(',')); put(r.start); put(r.deadline);
-    put(r.note); put(r.arch?1:0);
-    put((r.days||[]).map(x=>x||'').join('|'));
-    put((r.cause||[]).map(x=>x||'').join('|'));
-  });
-  return h.toString(16).padStart(8,'0');
-}
-/* ---- REGISTRO DELLE LETTURE ------------------------------------------------
-   Ogni volta che leggo il file di una postazione annoto il momento in cui
-   quel file era stato scritto. Pubblicando l'annotazione, ciascuno può vedere
-   se gli altri lo stanno davvero leggendo: una postazione che scrive
-   regolarmente ma non legge nessuno è il sintomo esatto della cartella
-   sbagliata o del permesso perso, ed è invisibile in ogni altro modo. */
-const SEENKEY='planciaSeen';
-let mySeen={};
-try{ mySeen=JSON.parse(localStorage.getItem(SEENKEY)||'{}')||{} }catch(e){ mySeen={} }
-function notaLettura(id,at){
-  if(!id)return; mySeen[id]=Math.max(mySeen[id]||0,at||0,1);
-  try{ localStorage.setItem(SEENKEY,JSON.stringify(mySeen)) }catch(e){}
-}
 
 function idb(mode,fn){
   return new Promise((res,rej)=>{
@@ -1067,57 +1008,15 @@ function dailyBackupCheck(){
   makeBackup('giornaliero').then(ok=>{ if(ok){ try{localStorage.setItem('planciaLastBackup',oggi)}catch(e){} } });
 }
 
-/* Su cartella di rete aziendale la scrittura è immediata e non c'è nessun servizio
-   di sincronizzazione in mezzo: si può rileggere ogni pochi secondi. Su OneDrive o
-   SharePoint conviene rallentare, perché il file impiega comunque decine di secondi
-   ad arrivare e interrogarlo più spesso serve solo a occupare la rete. */
-const POLLDEF={rete:5,cloud:15};
-const pollMs=()=>Math.max(2,S.cfg.pollSec||POLLDEF[S.cfg.netKind]||5)*1000;
-/* In avaria si riprova più fitto: la condivisione di rete cade e torna, e
-   l'attesa fra una caduta e il rientro dev'essere di secondi, non di minuti. */
-let pollAttuale=0;
-function startPolling(){
-  const ms=syncErr?Math.min(pollMs(),3000):pollMs();
-  if(pollTimer&&pollAttuale===ms)return;
-  clearInterval(pollTimer); pollAttuale=ms;
-  pollTimer=setInterval(()=>syncNow(heartbeatDue()),ms);
-}
-let lastPush=0, lastHash='', eraInErrore=false;
+function startPolling(){ clearInterval(pollTimer); pollTimer=setInterval(()=>syncNow(heartbeatDue()),15000) }
+let lastPush=0;
 const heartbeatDue=()=>Date.now()-lastPush>120000;      // battito ogni 2 minuti: segnala che sei attivo
 function queuePush(){ clearTimeout(pushTimer); pushTimer=setTimeout(()=>syncNow(true),2000) }
 const pushNow=()=>syncNow(true);
 
-/* ---- CHI È ALLINEATO CON CHI ----------------------------------------------
-   Incrocia tre informazioni che da sole non bastano: quando una postazione ha
-   scritto, quando ha letto me, e che impronta aveva. Solo l'incrocio distingue
-   «sta arrivando» da «non mi sta leggendo», che è la differenza fra aspettare
-   trenta secondi e andare a sistemare quel PC. */
-const STALLO=5*60*1000;
-function statoPostazioni(){
-  const mio=stateHash(), ora=Date.now(), miaEp=S.cfg.epoch||0;
-  return peers.filter(p=>p&&p.id).map(p=>{
-    const at=p.at||0, ferma=ora-at;
-    const attiva=ferma<STALLO;
-    const miLegge=(p.seen||{})[DEV.id]||0;
-    /* Ha letto una versione del mio file vecchia di più di cinque minuti
-       rispetto all'ultima che ho scritto: non mi sta leggendo. */
-    const cieca=!!lastPush&&(lastPush-miLegge)>STALLO;
-    const allineata=!!p.hash&&p.hash===mio;
-    const epocaIndietro=epocaViva(miaEp)&&(p.epoch||0)<miaEp;
-    return {id:p.id,name:p.name||p.id,at,ferma,attiva,miLegge,cieca,allineata,
-      hash:p.hash||'',epocaIndietro,
-      stato: !attiva?'inattiva' : epocaIndietro?'ignorata' : cieca?'cieca'
-            : allineata?'allineata' : 'incorso'};
-  });
-}
-const postazioniRotte=()=>statoPostazioni().filter(p=>p.stato==='cieca'||p.stato==='ignorata');
-
 function snapshot(){
   ensureT();
-  return {v:3,device:{id:DEV.id,name:DEV.name,at:Date.now(),
-      hash:stateHash(),                 // com'è la mia plancia in questo istante
-      seen:mySeen,                      // quando ho letto per l'ultima volta ciascun altro
-      epoch:S.cfg.epoch||0},
+  return {v:3,device:{id:DEV.id,name:DEV.name,at:Date.now()},
     cfg:S.cfg,weights:S.weights,labels:S.labels,piazzole:S.piazzole,famiglie:S.famiglie,owners:S.owners,causali:S.causali,layout:S.layout,devs:S.devs,
     rows:S.rows,jobLog:S.jobLog,archive:S.archive,settimane:S.settimane,T:S.T};
 }
@@ -1145,11 +1044,9 @@ async function writeMine(){
 function humanErr(e){
   const m=String((e&&e.message)||e);
   if(/underlying filesystem|NoModificationAllowed|NotReadable/i.test(m)) { lockErr=true;
-    return S.cfg.netKind==='rete'
-      ? 'la condivisione di rete non risponde o il file è aperto da un altro programma'
-      : 'OneDrive tiene il file bloccato o non lo ha scaricato in locale'; }
+    return 'OneDrive tiene il file bloccato o non lo ha scaricato in locale'; }
   if(/NotAllowed|not allowed|permission/i.test(m)) return 'permesso da riconfermare';
-  if(/NotFound|Abort|network/i.test(m)) return 'cartella non più raggiungibile';
+  if(/NotFound/i.test(m)) return 'cartella non più raggiungibile';
   return m;
 }
 async function syncNow(push){
@@ -1160,8 +1057,7 @@ async function syncNow(push){
       if(!/^plancia_.+\.json$/i.test(name))continue;
       if(isConflict(name)){ conflicts.push(name); continue }
       if(name===myFile())continue;
-      try{ const p=JSON.parse(await (await h.getFile()).text());
-        others.push(p); notaLettura((p.device||{}).id,(p.device||{}).at); }catch(e){}
+      try{ others.push(JSON.parse(await (await h.getFile()).text())) }catch(e){}
     }
     others.sort((a,b)=>((a.device||{}).at||0)-((b.device||{}).at||0));
     others.forEach(o=>mergeInto(S,o));
@@ -1174,19 +1070,11 @@ async function syncNow(push){
       const k=String(devSalt(d.id)); if(S.devs[k]!==(d.name||d.id)){ S.devs[k]=d.name||d.id; nuovi=true } });
     if(nuovi)touchSc('devs');
     try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}   // i dati sono comunque al sicuro qui
-    lastSync=Date.now();
-    if(syncErr){ syncErr=''; eraInErrore=true }
-    /* Se la fusione ha cambiato qualcosa, ripubblico subito: altrimenti le altre
-       postazioni continuerebbero a leggere la mia impronta vecchia e si
-       vedrebbero disallineate pur avendo già gli stessi dati. */
-    const h=stateHash();
-    if(h!==lastHash){ lastHash=h; pending=true }
+    lastSync=Date.now(); syncErr='';
     if(push||pending) await writeMine();
-    if(eraInErrore&&!syncErr){ eraInErrore=false; toast('Cartella condivisa di nuovo raggiungibile') }
     dailyBackupCheck();
   }catch(e){ syncErr=humanErr(e) }
   busy=false;
-  startPolling();                 // in avaria il ritmo si infittisce, al rientro torna normale
   safeRender();
 }
 /* Non ridisegno mentre stai scrivendo in un campo o hai una tendina aperta. */
@@ -1213,25 +1101,11 @@ function avvisoSync(){
     grave=true; msg='⚠ <b>Sincronizzazione ferma:</b> '+esc(syncErr)+'. Le modifiche restano su questo PC.';
     azione='<button class="btn primary" onclick="pushNow()">Riprova adesso</button>';
   }else if(min>10){
-    grave=true; msg=`⏱ <b>Nessun allineamento da ${min} minuti.</b> Di norma avviene ogni ${Math.round(pollMs()/1000)} secondi.`;
+    grave=true; msg=`⏱ <b>Nessun allineamento da ${min} minuti.</b> Di norma avviene ogni 15 secondi.`;
     azione='<button class="btn primary" onclick="pushNow()">Allinea adesso</button>';
-  }else{
-    /* Il caso peggiore non è l'errore: è la postazione che lavora convinta di
-       essere collegata mentre nessuno la legge o lei non legge nessuno. Non
-       produce nessun messaggio di errore, quindi va cercato e detto a voce alta. */
-    const rotte=postazioniRotte();
-    if(rotte.length){
-      grave=true;
-      const cieche=rotte.filter(p=>p.stato==='cieca'), ign=rotte.filter(p=>p.stato==='ignorata');
-      msg='🔀 <b>Postazioni disallineate.</b> '
-        +(cieche.length?`${cieche.map(p=>esc(p.name)).join(', ')} ${cieche.length>1?'stanno lavorando':'sta lavorando'} `
-          +'ma <b>non legge i dati di questo PC</b>: probabilmente là la cartella collegata è un\'altra, o il permesso del browser è scaduto. ':'')
-        +(ign.length?`Questo PC <b>sta ignorando</b> ${ign.map(p=>esc(p.name)).join(', ')} per via di un ripristino recente. `:'');
-      azione='<button class="btn primary" onclick="setView(\'admin\')">Vedi quali</button>';
-    }else if(pending){
-      msg='⏳ Modifiche non ancora inviate agli altri PC.';
-      azione='<button class="btn sm" onclick="pushNow()">Invia</button>';
-    }
+  }else if(pending){
+    msg='⏳ Modifiche non ancora inviate agli altri PC.';
+    azione='<button class="btn sm" onclick="pushNow()">Invia</button>';
   }
   el.innerHTML=msg?`<div class="syncAv${grave?' grave':''}">${msg}${azione}
     <button class="btn sm" onclick="setView('admin')">Diagnostica</button></div>`:'';
@@ -1240,17 +1114,10 @@ function syncBadgeUpdate(){
   avvisoSync();
   const b=document.getElementById('syncBadge'); if(!b)return;
   if(!dir){ b.innerHTML=''; return }
-  const st=statoPostazioni(), att=st.filter(p=>p.attiva), rotte=st.filter(p=>p.stato==='cieca'||p.stato==='ignorata');
-  const all=att.filter(p=>p.stato==='allineata').length;
-  const cls=syncErr?'err':rotte.length?'err':pending?'wait':'on';
-  let txt;
-  if(syncErr)txt='scrittura bloccata';
-  else if(rotte.length)txt=rotte.length+' postazione/i disallineata/e';
-  else if(att.length)txt=`${all+1}/${att.length+1} postazioni allineate`;
-  else txt=pending?'invio in attesa':'cartella collegata';
-  b.innerHTML=`<span class="syncdot ${cls}"></span>`+txt;
-  b.title=syncErr||(rotte.length?rotte.map(p=>p.name+': '+(p.stato==='cieca'?'non legge questo PC':'ignorata per epoca')).join(' · ')
-    :`Impronta dati ${stateHash()} · riletture ogni ${Math.round(pollMs()/1000)} s`);
+  const att=peers.filter(p=>Date.now()-(p.at||0)<300000).length;
+  b.innerHTML=`<span class="syncdot ${syncErr?'err':pending?'wait':'on'}"></span>`
+    +(syncErr?'scrittura bloccata':pending?'invio in attesa':(att?att+' altra/e postazione/i attiva/e':'cartella collegata'));
+  b.title=syncErr||(pending?'Modifiche salvate su questo PC, non ancora inviate':'Sincronizzazione attiva');
 }
 
 /* ============================================================
@@ -1315,8 +1182,7 @@ function calc(row){
   /* Il lavoro comincia dalla data di inizio: i giorni precedenti non contano,
      un job che parte mercoledì non deve risultare in ritardo per lunedì e martedì. */
   const st0=Math.min(row.start??0,dl);
-  let num=0,den=0,exp=0,anom=0,lieve=0,grave=0,persi=0,daStorico=0,fermo=0;
-  let ultimoFermo=-1, ultimoAttivo=-1;
+  let num=0,den=0,exp=0,anom=0,lieve=0,grave=0,persi=0,daStorico=0;
   for(let i=st0;i<=dl;i++){
     /* Fuori dalla finestra recupero la dichiarazione dall'archivio: il lavoro
        delle settimane passate deve continuare a contare. */
@@ -1324,16 +1190,8 @@ function calc(row){
     if(inFinestra(i)){ st=row.days[i]||'vuoto'; cau=causeOf(row,i) }
     else { const a=storicoDi(row.id,iso(slotDate(i))); st=(a&&a.s)||'vuoto'; cau=(a&&a.c)||'' }
     if(st==='')st='vuoto';
-    /* FERMO PER CAUSA MAGGIORE (On Hold): la produzione è sospesa e riprenderà
-       in data da definirsi. Come per il non lavorato, la giornata esce dal
-       denominatore: se restasse dentro, l'avanzamento atteso continuerebbe a
-       salire mentre quello reale sta fermo e il job risulterebbe in ritardo per
-       una causa che non dipende da chi ci lavora. Viene però contata a parte,
-       perché quanto e perché la produzione si ferma va misurato. */
-    if(st==='hold'){ fermo++; if(i>ultimoFermo)ultimoFermo=i; continue }
     if(st==='nl')continue;
     if(!inFinestra(i)&&st!=='vuoto')daStorico++;
-    if(st!=='vuoto'&&i>ultimoAttivo)ultimoAttivo=i;
     den++; num+=(S.weights[st]??0);
     if(isDue(i))exp++;                          // atteso solo se era già dichiarabile
     if(st==='lieve'){lieve++;anom++;persi+=1-(S.weights.lieve??0)}
@@ -1352,12 +1210,7 @@ function calc(row){
   /* Consegna centrata = lavoro finito: l'avanzamento mostrato è 100%.
      rawPct resta il valore "pesato" e serve alle statistiche di qualità. */
   const pct=clean?100:rawPct;
-  /* IN FERMO = l'ultima giornata dichiarata è un fermo e da allora non si è più
-     lavorato. Finché dura, il job non può essere considerato in ritardo: la
-     ripresa è in data da definirsi e il tempo che passa non è imputabile. */
-  const inFermo=!delivered&&ultimoFermo>=0&&ultimoFermo>ultimoAttivo;
-  return{pct,rawPct,exp:expP,late:!delivered&&!inFermo&&rawPct<expP-S.cfg.tolerance,
-         anom,lieve,grave,persi,dl,den,start:st0,fermo,inFermo,
+  return{pct,rawPct,exp:expP,late:!delivered&&rawPct<expP-S.cfg.tolerance,anom,lieve,grave,persi,dl,den,start:st0,
          dlSt, esito, archiviato, delivered, clean, daStorico, perfect:rawPct>=99.9, dlVisibile:inFinestra(dl), stVisibile:inFinestra(st0),
          dlDate:iso(slotDate(dl)),dlIn:dayDiff(iso(today()),iso(slotDate(dl))),
          stDate:iso(slotDate(st0)),
@@ -1458,9 +1311,6 @@ function cdChip(c){
   if(c.clean)    return'<span class="cd hit">🏁 CENTRATA</span>';
   if(!c.dlVisibile&&c.dlIn>0) return`<span class="cd far" title="La giornata di consegna non è ancora nella finestra mostrata">fra ${c.dlIn}g ⟶</span>`;
   if(c.delivered)return`<span class="cd miss">CHIUSA · ${c.dlSt==='grave'?'GRAVE':'LIEVE'}</span>`;
-  /* Consegna superata ma produzione ferma per causa maggiore: la data non ha più
-     significato finché non si riprende, quindi non la si marca come scaduta. */
-  if(c.inFermo) return`<span class="cd rip" style="background:var(--hold)" title="Fermo per causa maggiore: nuova data da definire">⏸ IN FERMO</span>`;
   if(c.dlIn<0) return`<span class="cd over">SCADUTA ${-c.dlIn}g</span>`;
   if(c.dlIn===0)return'<span class="cd today">OGGI</span>';
   if(c.dlIn<=2) return`<span class="cd soon">tra ${c.dlIn}g</span>`;
@@ -1485,7 +1335,6 @@ function render(){
     if(fp&&r.piazzola!==fp)return; if(ff&&(r.famiglia||'')!==ff)return; if(fo&&!ownersOf(r).includes(fo))return;
     if(fs==='late'&&!c.late)return; if(fs==='anom'&&!c.anom)return; if(fs==='done'&&!c.delivered)return;
     if(fs==='corso'&&!c.inCorso)return; if(fs==='nonini'&&c.iniziato)return;
-    if(fs==='fermo'&&!c.inFermo)return;
     if(q&&!((r.job+' '+r.note).toLowerCase().includes(q)))return;
 
     let days='';
@@ -1497,21 +1346,18 @@ function render(){
       const dovuto=!fuori&&i<=c.dl&&st==='vuoto'&&isDue(i);     // andava già dichiarata
       const cls=['st',st,isDl?'dl':'',hit?'hit':'',isToday(i)?'today':'',bloc?'locked':'',
         fuori?'outside':'',dovuto?'dovuto':'',(!isDue(i)&&st==='vuoto')?'future':''].join(' ');
-      const sym=isDl&&st==='ok'?'🏁':{vuoto:'·',ok:'✓',lieve:'!',grave:'✕',hold:'⏸',nl:'–'}[st];
+      const sym=isDl&&st==='ok'?'🏁':{vuoto:'·',ok:'✓',lieve:'!',grave:'✕',nl:'–'}[st];
       const cc=causeOf(r,i);
       days+=`<td class="day${sep}${isDl?(hit?' dlcell hitcell':' dlcell'):''}">${isDl?`<span class="flag">${hit?'CENTRATA':'▼ DL'}</span>`:''}`
            +`<div class="${cls}" title="${DAYNAMES[i%7]} ${fmtDay(i)} — ${S.labels[st]}${cc?'\nCausale: '+esc(cc):''}\n${bloc?'🔒 Giornata chiusa: sbloccabile dall\'area Admin':dovuto?'⚠ Da dichiarare':'Clic per scegliere lo stato'}"`
            +` onclick="return openPicker(event,${ri},${i})">${sym}${cc?'<s></s>':''}<u></u></div></td>`;
     }
 
-    const fill=c.inFermo?'hold':c.late?'late':(c.anom?'warn':'');
-    /* Il fermo viene prima del ritardo: finché la produzione è sospesa per causa
-       maggiore, «IN RITARDO» sarebbe un'accusa a chi non c'entra. */
+    const fill=c.late?'late':(c.anom?'warn':'');
     const tag=r.arch?`<span class="tag arcTag">📥 ARCHIVIATO</span>`
             :!c.iniziato&&!c.delivered?`<span class="tag soon2">⏸ DAL ${fmtDay(c.start)}</span>`
             :c.clean?'<span class="tag done">🏁 CENTRATA</span>'
             :c.delivered?`<span class="tag miss">CHIUSO · ${c.dlSt==='grave'?'GRAVE':'LIEVE'}</span>`
-            :c.inFermo?`<span class="tag hold" title="Produzione sospesa per causa maggiore: ripresa in data da definirsi. Non conta come ritardo.">⏸ IN FERMO</span>`
             :c.late?'<span class="tag late">IN RITARDO</span>':'<span class="tag ontrack">IN LINEA</span>';
 
     html+=`<tr class="${r.arch?'archived':''}${r.id===rigaEvidenziata?' hilite':''}" ${riordino?`ondragover="dragOver(event)" ondrop="dropRow(event,${ri})" ondragleave="this.classList.remove('over-up','over-dn')"`:''}>
@@ -1531,7 +1377,7 @@ function render(){
           <span class="cd ${c.iniziato?'far':'soon'}">${c.iniziato?'avviato':'da avviare'}</span></div></td>
       <td class="dlcol"><div class="dlwrap"><div class="datebtn dl" onclick="return openCal(event,${ri},'deadline')"
             title="Clic per scegliere la data di consegna">${dataBreve(c.dl)}<u></u></div>${cdChip(c)}
-          ${ripStoria(r).length?`<span class="cd rip"${ripDi(r)?'':' style="background:var(--hold)"'} title="${esc(ripStoria(r).map((x,k)=>`${k+2}ª data ${x.a.split('-').reverse().join('/')} — ${x.motivo||'motivo non indicato'}${x.fermo?' (fermo: non conteggiata)':x.scaduta?' (rinviata a data già scaduta)':''}`).join('\n'))}">🔁 ${ripStoria(r).length+1}ª data${ripDi(r)?'':' ⏸'}</span>`:''}</div></td>
+          ${ripDi(r)?`<span class="cd rip" title="${esc((r.dlRip||[]).map((x,k)=>`${k+2}ª data ${x.a.split('-').reverse().join('/')} — ${x.motivo||'motivo non indicato'}`).join('\n'))}">🔁 ${ripDi(r)+1}ª data</span>`:''}</div></td>
       <td title="${c.den} giornate da ${dataBreve(c.start)} a ${dataBreve(c.dl)}${c.daStorico?` — ${c.daStorico} dalle settimane precedenti`:''}"><div class="bar"><div class="fill ${fill}" style="width:${c.pct.toFixed(1)}%"></div><div class="tick" style="left:${Math.min(c.exp,100).toFixed(1)}%" title="Atteso oggi ${c.exp.toFixed(0)}%"></div></div>
           <div class="plabel"><b>${c.pct.toFixed(0)}%</b><span>atteso ${c.exp.toFixed(0)}%</span></div></td>
       <td>${tag}</td>${days}
@@ -1653,7 +1499,7 @@ function renderStorico(inizio){
     let cel='';
     for(let i=0;i<dpw;i++){
       const st=r.giorni[i]||'vuoto', cc=(r.cause||[])[i]||'';
-      const sym=(r.deadline===i&&st==='ok')?'🏁':{vuoto:'·',ok:'✓',lieve:'!',grave:'✕',hold:'⏸',nl:'–'}[st];
+      const sym=(r.deadline===i&&st==='ok')?'🏁':{vuoto:'·',ok:'✓',lieve:'!',grave:'✕',nl:'–'}[st];
       cel+=`<td class="day${r.deadline===i?' dlcell':''}">${r.deadline===i?'<span class="flag">▼ DL</span>':''}
         <div class="st ${st} sola" title="${DAYSHORT[i]} — ${esc(S.labels[st]||'vuota')}${cc?'\nCausale: '+esc(cc):''}">${sym}${cc?'<s></s>':''}</div></td>`;
     }
@@ -1679,10 +1525,10 @@ function renderStorico(inizio){
 
 function renderKpis(){
   const att=S.rows.filter(r=>!r.arch);
-  let late=0,anom=0,manca=0,aperti=0,ripAperti=0,fermi=0;
+  let late=0,anom=0,manca=0,aperti=0,ripAperti=0;
   att.forEach(r=>{const c=calc(r);
     if(!c.delivered)aperti++;                       // "aperti" = ancora da consegnare
-    if(c.late)late++; if(c.inFermo)fermi++; anom+=c.anom; ripAperti+=ripDi(r);
+    if(c.late)late++; anom+=c.anom; ripAperti+=ripDi(r);
     for(let i=c.start;i<=c.dl;i++)if(!(r.days[i]||'')&&isDue(i))manca++;});
   /* Centrate e ripianificazioni si contano sull'anno, non sulla plancia corrente:
      due settimane di finestra non dicono niente sull'andamento. */
@@ -1690,10 +1536,7 @@ function renderKpis(){
   const chiusiAnno=S.jobLog.filter(j=>j.closed>=A0&&j.closed<=B0);
   const centrateAnno=chiusiAnno.filter(j=>onTimeOf(j)&&(j.esito??'ok')==='ok').length;
   const ripChiusi=chiusiAnno.reduce((n,j)=>n+(j.rip||0),0);
-  const ripAnnoAperti=att.reduce((n,r)=>n+ripStoria(r).filter(x=>!x.fermo&&x.il>=A0&&x.il<=B0).length,0);
-  /* Rinvii decisi quando la data promessa era già passata: sono i più costosi,
-     perché il cliente ha già visto slittare la consegna prima di essere avvisato. */
-  const ripTardivi=att.reduce((n,r)=>n+ripStoria(r).filter(x=>!x.fermo&&x.scaduta&&x.il>=A0&&x.il<=B0).length,0);
+  const ripAnnoAperti=att.reduce((n,r)=>n+(r.dlRip||[]).filter(x=>x.il>=A0&&x.il<=B0).length,0);
   const ripAnno=ripChiusi+ripAnnoAperti;
   const missati=chiusiAnno.filter(j=>(j.rip||0)>0).length
     +att.filter(r=>ripDi(r)>0).length;
@@ -1702,16 +1545,10 @@ function renderKpis(){
       `Job chiusi in verde entro la data, dal 1° gennaio. Su ${chiusiAnno.length} chiusi nell'anno.`],
     ['🔁 Ripianificazioni · anno',ripAnno,ripAnno?'var(--grave)':'var(--ok)',
       `Quante volte una consegna già fissata è stata spostata in avanti, dal 1° gennaio.\n`
-      +`Riguardano ${missati} job: ${ripChiusi} spostamenti su job chiusi, ${ripAnnoAperti} su job ancora aperti.\n`
-      +`Il confronto è con l'ultima data promessa, quindi vale anche se la consegna era in una settimana precedente.\n`
-      +(ripTardivi?`Di questi, ${ripTardivi} decisi a consegna già scaduta.\n`:'')
-      +`I fermi per causa maggiore non sono conteggiati.`],
+      +`Riguardano ${missati} job: ${ripChiusi} spostamenti su job chiusi, ${ripAnnoAperti} su job ancora aperti.`],
     ['⚠ Da dichiarare',manca,manca?'var(--lieve)':'var(--ok)',
       manca?'Celle arretrate ancora vuote, bordo arancione tratteggiato in plancia.':'Tutte le giornate arretrate sono dichiarate.'],
     ['In ritardo',late,late?'var(--grave)':'var(--txt2)',''],
-    ['⏸ In fermo',fermi,fermi?'var(--hold)':'var(--txt2)',
-      fermi?'Job con produzione sospesa per causa maggiore. Non contano come ritardo: la ripresa è in data da definirsi.'
-           :'Nessun job fermo per causa maggiore.'],
     ['Giorni in anomalia',anom,anom?'var(--lieve)':'var(--txt2)','']];
   kpis.innerHTML=k.map(x=>`<div class="kpi${x[3]?' info':''}"${x[3]?` title="${esc(x[3])}"`:''}>`
     +`<div class="v" style="color:${x[2]}">${x[1]}</div><div class="l">${x[0]}</div></div>`).join('');
@@ -1730,7 +1567,7 @@ function syncFilters(){
    di passaggio: per arrivare ad arancione o rosso non si transita mai dal verde,
    quindi la nave parte solo quando scegli davvero "Completato" sulla deadline. */
 let pickerEl=null, pickerAnchor=null;
-const PICKORDER=['ok','lieve','grave','hold','nl','vuoto'];
+const PICKORDER=['ok','lieve','grave','nl','vuoto'];
 const causeOf=(r,i)=>(r.cause&&r.cause[i])||'';
 /* Un job può avere più responsabili. I dati vecchi avevano un solo campo owner. */
 const ownersOf=r=>Array.isArray(r.owners)?r.owners:(r.owner?[r.owner]:[]);
@@ -1757,53 +1594,21 @@ function clearOwners(ri){ const r=S.rows[ri]; r.owners=[]; r.owner=''; touchRow(
 const MESIB=['gen','feb','mar','apr','mag','giu','lug','ago','set','ott','nov','dic'];
 const dataBreve=i=>{const d=slotDate(i);return DAYNAMES[(d.getDay()+6)%7].slice(0,3)+' '+d.getDate()+' '+MESIB[d.getMonth()]};
 function calPick(ri,campo,i){ closePicker(); if(campo==='start')setStart(ri,i); else setDeadline(ri,i); }
-/* Tutte le date che si sono succedute, comprese quelle spostate per un fermo. */
-const ripStoria=r=>(r.dlRip||[]);
-/** Le ripianificazioni che contano come «missata»: quelle decise in reparto.
- *  Lo spostamento imposto da un fermo per causa maggiore resta nella storia della
- *  riga ma non entra nel conteggio, perché non è una promessa mancata. */
-const ripDi=r=>ripStoria(r).filter(x=>!x.fermo).length;
-/** L'ultima data promessa: la prima pianificazione, o l'ultima ripianificazione.
- *  È l'ancora del confronto, e non dipende né dalla finestra mostrata né dalla
- *  settimana in cui ci si trova quando si sposta la consegna. */
-const ultimaPianificata=r=>{
-  const l=r.dlRip||[];
-  return l.length?(l[l.length-1].a||''):(r.dlBase||'');
-};
+const ripDi=r=>(r.dlRip||[]).length;
 /** Spostare in avanti una consegna già fissata è una ripianificazione: va contata.
- *  La prima assegnazione, invece, è semplice pianificazione e non conta.
- *
- *  Il confronto è con l'ULTIMA DATA PROMESSA, non con la casella occupata adesso.
- *  Prima era legato alla casella, quindi dipendeva dalla finestra visibile e dalla
- *  rotazione settimanale: rinviare una consegna decisa in una settimana precedente,
- *  o già scaduta, poteva non essere conteggiato. Adesso il rinvio conta sempre,
- *  da qualunque settimana lo si faccia, e viene registrato anche di quanti giorni
- *  slitta e se la data promessa era già passata. */
+ *  La prima assegnazione, invece, è semplice pianificazione e non conta. */
 function setDeadline(ri,v){
   const r=S.rows[ri];
-  const nuova=iso(slotDate(v));
-  const base=ultimaPianificata(r);
+  const vecchia=iso(slotDate(r.deadline??0)), nuova=iso(slotDate(v));
+  const primaVolta=!r.dlBase;
   /* Va valutato PRIMA di spostare la data: dopo, la nuova casella è vuota
      e un job già consegnato sembrerebbe ancora aperto. */
-  const c0=calc(r);
-  const giaConsegnato=c0.delivered, daFermo=c0.inFermo;
+  const giaConsegnato=calc(r).delivered;
   r.deadline=v; touchRow(r.id,'deadline');
   if((r.start??0)>v){ r.start=v; touchRow(r.id,'start') }
-  if(!base){ r.dlBase=nuova; touchRow(r.id,'dlBase'); after(ri); return }
-  if(nuova>base && !giaConsegnato){
-    const oggi=iso(today());
-    const voce={da:base,a:nuova,il:oggi,motivo:'',
-      gg:dayDiff(base,nuova),          // di quanti giorni slitta la consegna
-      scaduta:base<oggi};              // rinviata quando la data promessa era già passata
-    /* Job fermo per causa maggiore: la nuova data è la ripresa concordata,
-       non una promessa mancata. Resta tracciata, ma fuori dal conteggio. */
-    if(daFermo){
-      voce.fermo=1; voce.motivo='Ripresa dopo fermo';
-      r.dlRip=(r.dlRip||[]).concat([voce]); touchRow(r.id,'dlRip'); after(ri);
-      toast('Nuova data dopo il fermo — non conta come ripianificazione');
-      return;
-    }
-    r.dlRip=(r.dlRip||[]).concat([voce]);
+  if(primaVolta){ r.dlBase=nuova; touchRow(r.id,'dlBase'); after(ri); return }
+  if(nuova>vecchia && !giaConsegnato){
+    r.dlRip=(r.dlRip||[]).concat([{da:vecchia,a:nuova,il:iso(today()),motivo:''}]);
     touchRow(r.id,'dlRip'); after(ri); chiediMotivoRip(ri); return;
   }
   after(ri);
@@ -1909,16 +1714,13 @@ function setDay(ri,i,st,cause){
   const r=S.rows[ri];
   r.days[i]=st;
   if(!r.cause)r.cause=[];
-  r.cause[i] = CONCAUSALE.includes(st) ? (cause??'') : '';
+  r.cause[i] = (st==='lieve'||st==='grave') ? (cause??'') : '';
   touchRow(r.id,'d'+i,'c'+i);
   after(ri);
 }
-/* Stati che pretendono una causale: le due anomalie e il fermo. Di un fermo
-   interessa soprattutto il perché, altrimenti resta una giornata bianca. */
-const CONCAUSALE=['lieve','grave','hold'];
-/* Passo 1: stato. Se serve una causale si apre il passo 2. */
+/* Passo 1: stato. Se è un'anomalia si apre il passo 2 con la causale. */
 function pickStatus(ri,i,st){
-  if(CONCAUSALE.includes(st)) pickerBody(ri,i,st);
+  if(st==='lieve'||st==='grave') pickerBody(ri,i,st);
   else setDay(ri,i,st,'');
 }
 function pickCause(ri,i,st,ci){ setDay(ri,i,st,ci<0?'':S.causali[ci]); }
@@ -1933,7 +1735,7 @@ function pickerBody(ri,i,step){
         +`<i class="sw-${k}"></i>${esc(S.labels[k])}${k===cur&&cc?`<em>${esc(cc)}</em>`:''}<b>${k===cur?'✓':''}</b></button>`).join('');
   }else{
     const cc=causeOf(r,i);
-    pickerEl.innerHTML=`<div class="pkhd">${hd} · ${step==='hold'?'causa del fermo':'causale'}</div>`+
+    pickerEl.innerHTML=`<div class="pkhd">${hd} · causale</div>`+
       S.causali.map((c,ci)=>`<button class="pk${c===cc?' sel':''}" onclick="pickCause(${ri},${i},'${step}',${ci})">`
         +`<i class="sw-${step}"></i>${esc(c)}<b>${c===cc?'✓':''}</b></button>`).join('')+
       `<button class="pk dim" onclick="pickCause(${ri},${i},'${step}',-1)"><i class="sw-vuoto"></i>Non specificata</button>`+
@@ -2255,15 +2057,9 @@ function difettiPeriodo(off){
   const[a,b]=rangePar(off), A=iso(a), B=iso(b);
   const ev=dayEvents().filter(e=>e.d>=A&&e.d<=B);
   const an=ev.filter(e=>e.s==='lieve'||e.s==='grave');
-  /* I fermi restano fuori dalle anomalie: mescolarli falserebbe sia il tasso di
-     difettosità sia il Pareto, che deve parlare di lavoro fatto male. */
-  const fe=ev.filter(e=>e.s==='hold');
-  const fm={}; fe.forEach(e=>{const k=e.c||NOCAUSE; fm[k]=(fm[k]||0)+1});
   return{lieve:an.filter(e=>e.s==='lieve').length, grave:an.filter(e=>e.s==='grave').length,
-    tot:an.length, gg:ev.filter(e=>!SOSPESI.includes(e.s)).length,
-    persi:an.reduce((n2,e)=>n2+(1-(S.weights[e.s]??0)),0), ev:an,
-    fermi:fe.length, fermiEv:fe,
-    fermiCause:Object.entries(fm).map(([k,n])=>({k,n})).sort((x,y)=>y.n-x.n)};
+    tot:an.length, gg:ev.filter(e=>e.s!=='nl').length,
+    persi:an.reduce((n2,e)=>n2+(1-(S.weights[e.s]??0)),0), ev:an};
 }
 /** Pareto delle causali: ordinate per giornate perse, con cumulata. */
 function pareto(){
@@ -2345,7 +2141,7 @@ function stats(){
     : statGroup==='famiglia' ? [x.famiglia||x.fa||'—']
     : [x.piazzola||x.p||'—'];
   const M={};
-  const get=k=>M[k]||(M[k]={k,chiusi:0,onTime:0,late:0,hit:0,dirty:0,rip:0,ripJob:0,base:0,delaySum:0,maxDelay:0,lieve:0,grave:0,hold:0,gg:0,persi:0,cond:0});
+  const get=k=>M[k]||(M[k]={k,chiusi:0,onTime:0,late:0,hit:0,dirty:0,rip:0,ripJob:0,base:0,delaySum:0,maxDelay:0,lieve:0,grave:0,gg:0,persi:0,cond:0});
   S.jobLog.filter(j=>j.closed>=A&&j.closed<=B).forEach(j=>{
     const ks=keys(j);
     ks.forEach(k=>{
@@ -2364,12 +2160,7 @@ function stats(){
     if(e.s==='nl')return;
     const ks=keys(e), q=1/ks.length;
     ks.forEach(k=>{
-      const m=get(k);
-      /* Il fermo viene contato a parte e NON entra nelle giornate lavorate:
-         includerlo abbasserebbe il tasso di anomalia di chi è stato fermo,
-         facendolo sembrare più preciso invece che semplicemente inattivo. */
-      if(e.s==='hold'){ m.hold+=q; return }
-      m.gg+=q;
+      const m=get(k); m.gg+=q;
       if(e.s==='lieve'){m.lieve+=q;m.persi+=q*(1-(S.weights.lieve??0))}
       if(e.s==='grave'){m.grave+=q;m.persi+=q*(1-(S.weights.grave??0))}
     });
@@ -2428,9 +2219,7 @@ function renderStats(){
     ['Job in ritardo',lateJobs.length,lateJobs.length?'var(--grave)':'var(--txt2)'],
     ['Ritardo medio',avgDelay.toFixed(1)+' gg','var(--lieve)'],
     ['Giorni in anomalia',anomTot,'var(--lieve)'],
-    ['Giornate perse',st.reduce((s,m)=>s+m.persi,0).toFixed(1),'var(--grave)'],
-    ['⏸ Giornate in fermo',st.reduce((s,m)=>s+m.hold,0).toFixed(0),
-      st.some(m=>m.hold)?'var(--hold)':'var(--txt2)']];
+    ['Giornate perse',st.reduce((s,m)=>s+m.persi,0).toFixed(1),'var(--grave)']];
 
   const rows=st.map(m=>{
     const[g,cl]=gradeOf(m.score);
@@ -2491,11 +2280,7 @@ function renderStats(){
         <b>🏁 Centrate</b> = job la cui cella deadline è stata messa in <b>verde entro quel giorno</b>. È il criterio che fa passare la nave.<br>
         <b>Con anomalia</b> = deadline chiusa marcata lieve o grave: il job è finito, ma non si festeggia.<br>
         <b>OTD %</b> = job chiusi entro la data <b>concordata al momento</b>, anche con anomalia.<br>
-        <b>🔁 Ripianificazioni</b> = quante volte una consegna già fissata è stata spostata in avanti, confrontando con
-        l'<b>ultima data promessa</b>: conta anche se la consegna era in una settimana precedente o era già scaduta.
-        È il conteggio dei «missati». I rinvii dovuti a un <b>fermo per causa maggiore</b> non entrano nel conteggio.<br>
-        <b>⏸ Giornate in fermo</b> = produzione sospesa per causa maggiore. Non sono giornate lavorate, quindi
-        restano fuori dal tasso anomalie e non generano ritardo.<br>
+        <b>🔁 Ripianificazioni</b> = quante volte una consegna già fissata è stata spostata in avanti. È il conteggio dei «missati».<br>
         <b>Su 1ª data %</b> = job chiusi entro la <b>prima</b> data promessa, ignorando le ripianificazioni successive.
         È la puntualità che vede il cliente: se OTD è alto ma questa è bassa, state rispettando date che avete già spostato.<br>
         <b>Tasso anomalie</b> = giorni con anomalia ÷ giorni lavorati registrati.<br>
@@ -2532,15 +2317,7 @@ function renderStats(){
           <div class="kpi"><div class="v" style="color:var(--grave)">${d.grave}</div><div class="l">Gravi</div></div>
           <div class="kpi"><div class="v" style="color:${tasso>15?'var(--grave)':tasso>5?'var(--gold)':'var(--ok)'}">${tasso.toFixed(0)}%</div><div class="l">Giornate con anomalia</div></div>
           <div class="kpi"><div class="v" style="color:var(--grave)">${d.persi.toFixed(1)}</div><div class="l">Giornate perse</div></div>
-          <div class="kpi"><div class="v" style="color:${d.fermi?'var(--hold)':'var(--txt2)'}">${d.fermi}</div><div class="l">⏸ Giornate in fermo</div></div>
-        </div>
-        ${d.fermi?`<h3 style="margin-top:4px">⏸ Fermi produzione · ${etichettaPar(parOff)}</h3>
-        <p class="hint">Giornate in cui la produzione è stata sospesa per causa maggiore. Non contano come ritardo
-          né come anomalia, ma sono capacità persa: vale la pena sapere da cosa dipende.</p>
-        <table class="stat"><thead><tr><th>Causa del fermo</th><th class="num">Giornate</th><th class="num">Quota</th></tr></thead><tbody>${
-          d.fermiCause.map(m=>`<tr><td><b>${esc(m.k)}</b></td><td class="num" style="font-weight:800">${m.n}</td>
-            <td class="num" style="color:var(--hold)">${(m.n/d.fermi*100).toFixed(0)}%</td></tr>`).join('')
-        }</tbody></table>`:''}`;})()}
+        </div>`;})()}
       <h3 style="margin-top:4px">Andamento nel tempo</h3>
       <p class="hint">Ultimi 12 periodi. Clic su una barra per analizzarne le cause.</p>
       ${trendDifetti()}
@@ -2596,24 +2373,17 @@ function exportStatsCSV(){
    ============================================================ */
 function renderAdmin(){ renderStats(); renderCfg(); }
 function renderCfg(){
-  const order=['ok','lieve','grave','hold','nl','vuoto'];
-  const col={ok:'var(--ok)',lieve:'var(--lieve)',grave:'var(--grave)',hold:'var(--hold)',nl:'var(--nl)',vuoto:'var(--vuoto)'};
+  const order=['ok','lieve','grave','nl','vuoto'];
+  const col={ok:'var(--ok)',lieve:'var(--lieve)',grave:'var(--grave)',nl:'var(--nl)',vuoto:'var(--vuoto)'};
   adminCfg.innerHTML=`
   <div class="card">
     <h3>Pesi degli stati</h3><p class="hint">Quanto ogni giornata contribuisce all'avanzamento. 1 = giornata piena.</p>
     ${order.map(k=>`<div class="wgrid"><div class="sw" style="background:${col[k]}"></div>
       <input value="${esc(S.labels[k])}" onchange="setLabel('${k}',this.value)">
       <input type="number" step="0.05" min="0" max="1" value="${S.weights[k]}" style="width:82px"
-        onchange="setWeight('${k}',parseFloat(this.value)||0)" ${SOSPESI.includes(k)?'disabled title="Escluso dal calcolo"':''}></div>`).join('')}
+        onchange="setWeight('${k}',parseFloat(this.value)||0)" ${k==='nl'?'disabled title="Escluso dal calcolo"':''}></div>`).join('')}
     <div class="note-box"><b>Formula:</b> <code>% = Σ(pesi giorni fino a deadline) ÷ n° giorni utili</code><br>
-      I giorni <b>Non lavorato</b> e <b>In fermo</b> escono dal denominatore, non pesano zero:
-      restando dentro farebbero salire l'avanzamento atteso mentre quello reale è fermo.</div>
-    <div class="note-box" style="border-left-color:var(--hold)">
-      <b>⏸ In fermo (On Hold).</b> La produzione è sospesa per causa maggiore e riprenderà in data da definirsi.
-      Le giornate in fermo <b>non generano ritardo</b> e <b>non contano come ripianificazione</b>: la riga mostra
-      <b>IN FERMO</b> al posto di <b>IN RITARDO</b> e la consegna smette di essere marcata come scaduta.
-      Vengono però contate e attribuite a una causale, e le trovi in Performance sotto <b>Fermi produzione</b>,
-      separate dalle anomalie perché sono cose diverse: un'anomalia è lavoro fatto male, un fermo è lavoro non fatto affatto.</div>
+      I giorni <b>Non lavorato</b> escono dal denominatore (festivi, fermi macchina).</div>
     <button class="btn sm" style="margin-top:12px" onclick="resetWeights()">Ripristina pesi standard</button>
   </div>
 
@@ -2742,58 +2512,26 @@ function renderCfg(){
     </div>`:''}
     <div class="field" style="margin-top:14px"><label>Nome di questa postazione</label>
       <input value="${esc(DEV.name)}" onchange="setDeviceName(this.value)" placeholder="Es. PC Capoturno"></div>
-    ${dir?(()=>{const st=statoPostazioni(),oraH=stateHash();
-      const quando=t=>t?new Date(t).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'mai';
-      const badge={allineata:'<span class="tag ontrack">ALLINEATA</span>',
-        incorso:'<span class="tag miss">in arrivo</span>',
-        cieca:'<span class="tag late">NON MI LEGGE</span>',
-        ignorata:'<span class="tag late">IGNORATA</span>',
-        inattiva:'<span class="tag">spenta</span>'};
-      return `<table class="stat" style="margin-top:6px"><thead><tr><th>Postazione</th>
-        <th class="num">Ha scritto</th><th class="num">Mi ha letto</th><th class="num">Impronta</th><th class="num">Stato</th></tr></thead><tbody>
+    ${dir?`<table class="stat" style="margin-top:6px"><thead><tr><th>Postazione</th><th class="num">Ultima attività</th><th class="num">Stato</th></tr></thead><tbody>
       <tr><td><b>${esc(DEV.name)}</b> <span style="color:var(--txt2)">(questa)</span></td>
           <td class="num">${lastPush?new Date(lastPush).toLocaleTimeString('it-IT').slice(0,5):'—'}</td>
-          <td class="num">—</td><td class="num"><code>${oraH}</code></td>
           <td class="num"><span class="tag ontrack">ATTIVA</span></td></tr>
-      ${st.map(p=>`<tr><td><b>${esc(p.name)}</b></td>
-        <td class="num">${quando(p.at)}</td><td class="num">${quando(p.miLegge)}</td>
-        <td class="num"><code>${p.hash||'—'}</code></td>
-        <td class="num">${badge[p.stato]||''}</td></tr>`).join('')
-        ||'<tr><td colspan="5" style="color:var(--txt2)">Nessun\'altra postazione ha ancora scritto in questa cartella.</td></tr>'}
-      </tbody></table>
-      <div class="note-box"><b>Come si legge.</b> L'<b>impronta</b> riassume tutto il contenuto della plancia:
-        due postazioni con la stessa impronta hanno esattamente gli stessi dati, senza bisogno di controllare riga per riga.
-        «<b>Mi ha letto</b>» dice quando quel PC ha aperto per l'ultima volta il file di questo: se è fermo a ore fa
-        mentre lui continua a scrivere, <b>non sta leggendo questa cartella</b> — quasi sempre ha collegato una cartella
-        diversa, oppure là il browser ha perso il permesso. È la causa numero uno del «collego tutto ma vedo dati diversi».</div>`})():''}
+      ${peers.map(p=>{const min=Math.round((Date.now()-(p.at||0))/60000);
+        return `<tr><td><b>${esc(p.name||p.id)}</b></td><td class="num">${p.at?new Date(p.at).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):'—'}</td>
+        <td class="num">${min<5?'<span class="tag ontrack">ATTIVA</span>':min<1440?'<span class="tag miss">'+min+' min fa</span>':'<span class="tag late">inattiva</span>'}</td></tr>`}).join('')
+        ||'<tr><td colspan="3" style="color:var(--txt2)">Nessun\'altra postazione ha ancora scritto in questa cartella.</td></tr>'}
+      </tbody></table>`:''}
     ${conflicts.length?`<div class="note-box" style="border-left-color:var(--grave)"><b>⚠ ${conflicts.length} copia/e in conflitto rilevata/e</b><br>
       ${conflicts.map(esc).join('<br>')}<br>Sono file creati da OneDrive: vengono ignorati. Cancellali dalla cartella per fare pulizia.</div>`:''}
-    <div class="field" style="margin-top:10px"><label>Tipo di cartella</label>
-      <select onchange="setNetKind(this.value)">
-        <option value="rete" ${S.cfg.netKind!=='cloud'?'selected':''}>Cartella di rete aziendale (\\\\server, unità mappata)</option>
-        <option value="cloud" ${S.cfg.netKind==='cloud'?'selected':''}>OneDrive / SharePoint sincronizzato</option>
-      </select></div>
-    <div class="field"><label>Rilettura ogni (secondi)</label>
-      <input type="number" min="2" max="120" value="${S.cfg.pollSec||POLLDEF[S.cfg.netKind]||5}"
-        onchange="setCfg('pollSec',Math.max(2,Math.min(120,+this.value||5)));startPolling();renderCfg()"></div>
     <div class="note-box">
       <b>Come funziona.</b> Ogni campo porta con sé l'istante dell'ultima modifica. Le postazioni si rileggono a vicenda
-      ogni ${Math.round(pollMs()/1000)} secondi e fondono cella per cella tenendo la versione più recente. Se due persone toccano celle diverse
+      ogni 15 secondi e fondono cella per cella tenendo la versione più recente. Se due persone toccano celle diverse
       — il caso normale — non si perde nulla. Se toccano la <b>stessa</b> cella entro pochi secondi, vince l'ultima.
     </div>
-    ${S.cfg.netKind==='cloud'?`<div class="note-box" style="border-left-color:var(--lieve)">
-      <b>Su OneDrive metti in conto 5-60 secondi di ritardo</b> prima che una modifica arrivi agli altri PC, più le
-      copie in conflitto quando la riconciliazione fallisce. Se in azienda esiste una cartella di rete, spostare lì
-      la condivisione elimina entrambi i problemi: la scrittura diventa immediata e non c'è nessun servizio in mezzo.
-    </div>`:`<div class="note-box" style="border-left-color:var(--ok)">
-      <b>Su cartella di rete la scrittura è immediata</b> e non esistono copie in conflitto: quello che vedi qui è
-      quello che c'è sul server. Perché regga, però, tutti i PC devono aver collegato <b>esattamente la stessa cartella</b>
-      — stesso percorso, non una copia locale né una sottocartella. La tabella qui sopra lo verifica da sola.
-    </div>`}
-    <div class="note-box">
+    <div class="note-box" style="border-left-color:var(--lieve)">
+      <b>Su OneDrive metti in conto 5-60 secondi di ritardo</b> prima che una modifica arrivi agli altri PC.
+      Non è adatto a due persone che lavorano sulla stessa riga nello stesso minuto; è perfetto se ognuno segue le proprie piazzole.<br>
       <b>Richiede Chrome o Edge su tutti i PC.</b> ${FSOK()?'':'<span style="color:var(--grave)">Questo browser non lo supporta.</span>'}
-      Il permesso sulla cartella va riconfermato dopo ogni riavvio del browser: quando succede, la plancia continua a
-      funzionare in locale e lo dice con la fascia rossa in alto, ma <b>fino alla riconferma nessuno scambia dati</b>.
     </div>
   </div>
 
@@ -2942,7 +2680,7 @@ function doveCompare(r){
   if(fp&&r.piazzola!==fp){ inP=false; perche.push('filtro piazzola su «'+esc(fp)+'»') }
   if(ff&&(r.famiglia||'')!==ff){ inP=false; perche.push('filtro famiglia su «'+esc(ff)+'»') }
   if(fo&&!ownersOf(r).includes(fo)){ inP=false; perche.push('filtro owner su «'+esc(fo)+'»') }
-  if(fs){ const ok={late:c.late,anom:!!c.anom,done:c.delivered,corso:c.inCorso,nonini:!c.iniziato,fermo:c.inFermo}[fs];
+  if(fs){ const ok={late:c.late,anom:!!c.anom,done:c.delivered,corso:c.inCorso,nonini:!c.iniziato}[fs];
     if(!ok){ inP=false; perche.push('filtro stato su «'+esc(fs)+'»') } }
   rig.push(`<tr><td>Plancia</td><td><b style="color:${inP?'var(--ok)':'var(--txt2)'}">${inP?'SÌ, visibile':'no'}</b></td>
     <td>${inP?'vista «'+esc(vista)+'»':esc(perche.join(' · '))}</td></tr>`);
@@ -2953,7 +2691,7 @@ function doveCompare(r){
   else if(!nota){ inM=false; pm.push(`la piazzola «${esc(r.piazzola||'(vuota)')}» non è nell'elenco di Admin, quindi non ha un ormeggio`) }
   else {
     const fm=(typeof fMap!=='undefined'&&fMap.value)||'';
-    if(fm){ const ok={corso:c.inCorso,nonini:!c.iniziato,late:c.late,fermo:c.inFermo}[fm];
+    if(fm){ const ok={corso:c.inCorso,nonini:!c.iniziato,late:c.late}[fm];
       if(!ok){ inM=false; pm.push('filtro pianta su «'+esc(fm)+'»') } }
     if(inM){
       const js=S.rows.filter(x=>!x.arch&&x.piazzola===r.piazzola)
@@ -3151,8 +2889,7 @@ async function diagnostica(){
       const f=await fh.getFile();
       let p={}; try{ p=JSON.parse(await f.text()) }catch(e){}
       file.push({name,mod:f.lastModified,mio:name===myFile(),
-        dev:((p.device||{}).name)||'?',righe:(p.rows||[]).length,epoca:(p.cfg||{}).epoch||0,
-        impronta:((p.device||{}).hash)||'—'});
+        dev:((p.device||{}).name)||'?',righe:(p.rows||[]).length,epoca:(p.cfg||{}).epoch||0});
     }
   }catch(e){ riga('Lettura della cartella','KO',e.message) }
   riga('File delle postazioni',file.length>1?'OK':'KO',
@@ -3161,33 +2898,13 @@ async function diagnostica(){
     conf.length?conf.length+' copie create da OneDrive, ignorate: '+conf.map(esc).join(', '):'nessuna');
 
   const mia=(S.cfg.epoch||0), alt=file.filter(x=>!x.mio);
-  /* Solo un'epoca ancora dentro la finestra di validità sopprime davvero qualcosa:
-     scaduta quella, la fusione riprende normalmente e non c'è niente da sbloccare. */
-  const indietro=epocaViva(mia)?alt.filter(x=>x.epoca<mia):[];
+  const indietro=alt.filter(x=>x.epoca<mia);
   riga('Versione ufficiale (epoca)',indietro.length?'KO':'OK',
     indietro.length
       ? `Questo PC ha un'epoca più recente e <b>sta ignorando</b> ${indietro.length} postazione/i: `
         +indietro.map(x=>esc(x.dev)).join(', ')+'. Succede se qui è stato fatto «Ricostruisci cartella» o un'
-        +' import con «Sostituisci ovunque» mentre gli altri erano scollegati. Si sblocca da sola entro mezz\'ora.'
-      : 'nessuna postazione viene ignorata');
-
-  /* Il controllo decisivo: gli altri PC stanno davvero leggendo questa cartella? */
-  const st=statoPostazioni(), cieche=st.filter(p=>p.stato==='cieca');
-  riga('Le altre postazioni mi leggono',cieche.length?'KO':'OK',
-    cieche.length
-      ? `<b>${cieche.map(p=>esc(p.name)).join(', ')}</b> continua/no a scrivere ma non apre il file di questo PC da `
-        +cieche.map(p=>p.miLegge?Math.round((Date.now()-p.miLegge)/60000)+' min':'mai').join(', ')
-        +'. Su quel PC: verifica che la cartella collegata sia <b>esattamente la stessa</b> (stesso percorso, non una copia) '
-        +'e che il browser non abbia perso il permesso.'
-      : st.length?'tutte le postazioni attive leggono questa cartella':'nessun\'altra postazione da controllare');
-
-  const mioH=stateHash(), diversi=st.filter(p=>p.attiva&&p.hash&&p.hash!==mioH);
-  riga('Impronta dei dati',diversi.length?'KO':'OK',
-    diversi.length
-      ? `Impronta di questo PC <code>${mioH}</code>; diversa su: `
-        +diversi.map(p=>esc(p.name)+' <code>'+esc(p.hash)+'</code>').join(', ')
-        +`. Se fra ${Math.round(pollMs()/1000)*2} secondi è ancora diversa, quei PC non stanno fondendo i dati.`
-      : `<code>${mioH}</code> — identica su tutte le postazioni attive`);
+        +' import con «Sostituisci ovunque» mentre gli altri erano scollegati.'
+      : 'allineata con le altre postazioni');
   return mostraDiag(r,file,indietro);
 }
 function mostraDiag(r,file,indietro){
@@ -3199,9 +2916,9 @@ function mostraDiag(r,file,indietro){
       <td style="width:1%;white-space:nowrap">${esc(x.v)}</td><td>${x.det}</td></tr>`).join('')+`</tbody></table>`;
   if(file&&file.length){
     h+=`<table class="stat" style="margin-top:10px"><thead><tr><th>File</th><th>Postazione</th>
-      <th class="num">Righe</th><th class="num">Impronta</th><th class="num">Scritto</th></tr></thead><tbody>`
+      <th class="num">Righe</th><th class="num">Scritto</th></tr></thead><tbody>`
       +file.sort((a,b)=>b.mod-a.mod).map(x=>`<tr><td>${esc(x.name)}${x.mio?' <b>(questo PC)</b>':''}</td>
-        <td>${esc(x.dev)}</td><td class="num">${x.righe}</td><td class="num"><code>${esc(x.impronta||'—')}</code></td>
+        <td>${esc(x.dev)}</td><td class="num">${x.righe}</td>
         <td class="num">${new Date(x.mod).toLocaleString('it-IT',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}</td></tr>`).join('')
       +`</tbody></table>
       <div class="note-box">Se la colonna «Scritto» di una postazione è ferma a giorni fa, quel PC non sta più
@@ -3214,13 +2931,6 @@ function mostraDiag(r,file,indietro){
       quindi fai prima un Backup JSON.
       <div style="margin-top:8px"><button class="btn danger" onclick="rinunciaEpoca()">Rinuncia all'epoca e riallineati</button></div></div>`;
   box.innerHTML=h;
-}
-function setNetKind(v){
-  S.cfg.netKind=(v==='cloud')?'cloud':'rete'; touchCfg('netKind');
-  S.cfg.pollSec=POLLDEF[S.cfg.netKind]; touchCfg('pollSec');
-  save(); startPolling(); renderCfg();
-  toast(S.cfg.netKind==='rete'?'Modalità cartella di rete: rilettura ogni 5 secondi'
-    :'Modalità cloud: rilettura ogni 15 secondi');
 }
 function rinunciaEpoca(){
   if(!confirm('Rinunciare alla versione ufficiale di questo PC?\n\nI dati presenti solo qui e non ancora inviati '
@@ -3302,8 +3012,7 @@ function exportCSV(){
   S.rows.forEach(r=>{const c=calc(r);
     const row=[r.piazzola,r.job,r.famiglia||'',ownerLabel(r),slotDate(c.start).toLocaleDateString('it-IT'),slotDate(c.dl).toLocaleDateString('it-IT'),
       c.pct.toFixed(0),c.exp.toFixed(0),
-      c.clean?'DEADLINE CENTRATA':c.delivered?('CHIUSO CON '+S.labels[c.dlSt].toUpperCase())
-        :c.inFermo?'IN FERMO':(c.late?'IN RITARDO':'IN LINEA'),
+      c.clean?'DEADLINE CENTRATA':c.delivered?('CHIUSO CON '+S.labels[c.dlSt].toUpperCase()):(c.late?'IN RITARDO':'IN LINEA'),
       r.arch?new Date(tMs(r.arch)).toLocaleDateString('it-IT'):''];
     for(let i=0;i<n;i++){const c=causeOf(r,i);row.push(S.labels[r.days[i]||'vuoto']+(c?' — '+c:''))}
     row.push(r.note);
@@ -3401,8 +3110,7 @@ function jobsDi(nome){
   const fm=(typeof fMap!=='undefined'&&fMap.value)||'';
   return S.rows.filter(r=>!r.arch&&r.piazzola===nome)
     .map(r=>({r,c:calc(r)}))
-    .filter(({c})=>fm==='corso'?c.inCorso : fm==='nonini'?!c.iniziato : fm==='late'?c.late
-                 : fm==='fermo'?c.inFermo : true)
+    .filter(({c})=>fm==='corso'?c.inCorso : fm==='nonini'?!c.iniziato : fm==='late'?c.late : true)
     .sort((a,b)=>(a.c.delivered?1:0)-(b.c.delivered?1:0) || (b.c.late?1:0)-(a.c.late?1:0) || a.c.dlIn-b.c.dlIn);
 }
 /** L'ultimo stato DICHIARATO del job: è quello che dà il colore alla nave.
@@ -3414,12 +3122,11 @@ function statoDichiarato(r,c){
     if(st==='ok')return'ok';
     if(st==='lieve')return'warn';
     if(st==='grave')return'late';
-    if(st==='hold')return'hold';          // fermo: viola, si vede subito da lontano
   }
   return'nd';
 }
 function statoPiazzola(js){ return js.length?statoDichiarato(js[0].r,js[0].c):'free' }
-const COL={ok:'var(--ok)',warn:'var(--lieve)',late:'var(--grave)',hold:'var(--hold)',nd:'var(--nl)',free:'var(--nl)'};
+const COL={ok:'var(--ok)',warn:'var(--lieve)',late:'var(--grave)',nd:'var(--nl)',free:'var(--nl)'};
 let shipN=0;
 /** La nave all'ormeggio: lo scafo si riempie con l'avanzamento del job. */
 function shipSvg(pct,cls,nome,inCorso){
