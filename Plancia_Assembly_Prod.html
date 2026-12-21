@@ -765,26 +765,31 @@ const sleepMs=ms=>new Promise(r=>setTimeout(r,ms));
    o una rete caduta possono non rispondere MAI: senza un limite si fermerebbe tutta la coda,
    in silenzio. E se nel frattempo la cartella è stata scollegata o cambiata, la vecchia
    operazione deve morire lì, non proseguire scrivendo in quella nuova. */
-const SUPERATA=new Error('cartella cambiata'), MUTA=new Error('la cartella non risponde (rete assente, o file non ancora scaricato da OneDrive)');
-const ATTESA=20000;
-function risp(p){
-  const d=dir; let t;
-  return Promise.race([p,new Promise((_,no)=>{ t=setTimeout(()=>no(MUTA),ATTESA) })])
-    .finally(()=>clearTimeout(t))
+const SUPERATA=new Error('cartella cambiata');
+const ATTESA=60000, LENTA=6000;
+let lento='';                                    // passaggio che sta durando troppo: si dice, non si tace
+function risp(p,cosa,max){
+  const d=dir; let t,a;
+  return Promise.race([p,new Promise((_,no)=>{
+      a=setTimeout(()=>{ if(d===dir){ lento=cosa; syncBadgeUpdate() } },LENTA);
+      t=setTimeout(()=>{ const e=new Error('la cartella non risponde: mi sono fermato mentre '+cosa); e.muta=1; no(e) },max||ATTESA) })])
+    .finally(()=>{ clearTimeout(t); clearTimeout(a); if(d===dir)lento='' })
     .then(x=>{ if(d!==dir)throw SUPERATA; return x },e=>{ throw d!==dir?SUPERATA:e });
 }
-const permessoOk=async()=>await risp(dir.queryPermission(RW))==='granted';
-function elenco(){ const d=dir;
-  return risp((async()=>{ const l=[]; for await(const [n] of d.entries())l.push(n); return l })()) }
+const permessoOk=async()=>await risp(dir.queryPermission(RW),'controllavo il permesso')==='granted';
+/* Elencare la cartella può essere lentissimo in rete se contiene molti file: si usa solo per
+   mostrare le copie e riconoscere i file vecchi, MAI prima di leggere o salvare i dati. */
+function elenco(max){ const d=dir;
+  return risp((async()=>{ const l=[]; for await(const [n] of d.entries()){ if(d!==dir)break; l.push(n) } return l })(),'elencavo i file',max||ATTESA) }
 async function scriviTesto(nome,testo){
-  const fh=await risp(dir.getFileHandle(nome,{create:true}));
-  const w=await risp(fh.createWritable({keepExistingData:false}));
-  await risp(w.write(testo)); await risp(w.close());
+  const fh=await risp(dir.getFileHandle(nome,{create:true}),'creavo '+nome);
+  const w=await risp(fh.createWritable({keepExistingData:false}),'aprivo in scrittura '+nome);
+  await risp(w.write(testo),'scrivevo '+nome); await risp(w.close(),'completavo il salvataggio di '+nome);
 }
 /** Testo del file condiviso, o null se non c'è. Un file vuoto è una scrittura interrotta. */
 async function leggiFile(nome){
-  let fh; try{ fh=await risp(dir.getFileHandle(nome||FILE)) }catch(e){ if(e&&e.name==='NotFoundError')return null; throw e }
-  const t=await risp(fh.getFile().then(f=>f.text()));
+  let fh; try{ fh=await risp(dir.getFileHandle(nome||FILE),'cercavo '+(nome||FILE)) }catch(e){ if(e&&e.name==='NotFoundError')return null; throw e }
+  const t=await risp(fh.getFile().then(f=>f.text()),'leggevo '+(nome||FILE));
   return t.trim()?t:null;
 }
 /** Interpreta un salvataggio. Se non è una plancia si ferma: meglio un errore che un file sovrascritto. */
@@ -812,7 +817,7 @@ async function scriviFile(vecchio){
   for(const attesa of [0,700,2200]){
     if(attesa)await sleepMs(attesa);
     try{ await scriviTesto(FILE,testo); err=null; break }
-    catch(e){ err=e; if(e===MUTA||e===SUPERATA)break }
+    catch(e){ err=e; if(e.muta||e===SUPERATA)break }
   }
   if(err)throw err;
   BASE={f:impronta(testo),l}; info={da:DEV.name,ts}; persisti();
@@ -830,7 +835,9 @@ async function passo(scelta){
   if(!await permessoOk()){ stato='permesso'; return false }
   const t=await leggiFile();
   if(t===null){
-    vecchi=(await elenco()).filter(n=>VECCHI.test(n));
+    vecchi=[];
+    /* Cartella troppo lenta da elencare: si va avanti senza cercare i file della versione vecchia. */
+    try{ vecchi=(await elenco(8000)).filter(n=>VECCHI.test(n)) }catch(e){ if(e===SUPERATA)throw e }
     /* C'era e non c'è più, oppure la cartella è della versione precedente: non decido io. */
     if((BASE.f||vecchi.length)&&scelta!=='mio'){ stato='manca'; return false }
     if(!vuota(S))await scriviFile(null);
@@ -876,6 +883,29 @@ async function folderGrant(){
   if(!dir)return;
   await chiediPermesso(); confVisto=false; await allinea();
   if(stato==='ok')toast('Plancia allineata con la cartella condivisa',true);
+}
+/** Prova ogni passaggio sulla cartella e ne misura la durata. Usa un file suo, che poi toglie. */
+async function provaCartella(){
+  if(!dir)return;
+  const d=dir, N='ASSEMBLY_prova.json', r=[]; let fh,w;
+  toast('Prova della cartella in corso…',true);
+  const passi=[['Permesso',()=>d.queryPermission(RW)],
+    ['Cerca '+FILE,async()=>{ try{ await d.getFileHandle(FILE); return 'c\'è' }catch(e){ if(e.name==='NotFoundError')return 'non c\'è'; throw e } }],
+    ['Legge '+FILE,async()=>{ try{ return Math.round((await (await (await d.getFileHandle(FILE)).getFile()).text()).length/1024)+' KB' }catch(e){ if(e.name==='NotFoundError')return 'non c\'è'; throw e } }],
+    ['Crea un file',async()=>{ fh=await d.getFileHandle(N,{create:true}) }],
+    ['Apre in scrittura',async()=>{ w=await fh.createWritable() }],
+    ['Scrive',()=>w.write('prova')],['Completa',()=>w.close()],
+    ['Toglie il file',()=>d.removeEntry(N)],
+    ['Elenca la cartella',async()=>{ let n=0; for await(const x of d.entries())n++; return n+' elementi' }]];
+  for(const [nome,fn] of passi){
+    const t=Date.now(); let e;
+    try{ const x=await Promise.race([Promise.resolve().then(fn),sleepMs(15000).then(()=>{ throw new Error('NESSUNA RISPOSTA in 15 secondi') })]);
+      e='ok'+(typeof x==='string'?' · '+x:'') }
+    catch(err){ e='✕ '+(err.name&&err.name!=='Error'?err.name+' ':'')+err.message }
+    r.push(`${nome}: ${e} (${((Date.now()-t)/1000).toFixed(1)} s)`);
+    if(e[0]==='✕'&&/Crea|Apre|Scrive|Completa/.test(nome))break;
+  }
+  alert('PROVA DELLA CARTELLA «'+d.name+'»\n\n'+r.join('\n'));
 }
 /* ---- Finestra dei conflitti ---- */
 function chiudiConflitto(){ const e=document.getElementById('conflitto'); if(e)e.style.display='none' }
@@ -983,7 +1013,7 @@ function bkLabel(n){
   const tag={auto:'automatico',giornaliero:'prima delle modifiche del giorno',rotazione:'rotazione settimana',
     import:'prima di importare',ricostruzione:'prima di ricostruire',azzeramento:'prima di azzerare',ripristino:'prima di ripristinare',
     storico:'prima di cancellare lo storico',conflitto:'versione scartata in un conflitto',manuale:'manuale'}[m[6]]||m[6];
-  return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]} · ${tag}`;
+  return `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]} · ${tag}`.replace(' 00:00 ·',' ·');
 }
 /* In fila indiana: due pulizie sovrapposte cancellerebbero più file del dovuto. */
 let bkQueue=Promise.resolve();
@@ -991,25 +1021,29 @@ const bkRun=fn=>(bkQueue=bkQueue.then(fn,fn));
 function salvaBackup(tag,testo){
   if(!dir)return Promise.resolve(false);
   return bkRun(async()=>{
-    try{ await scriviTesto(bkName(tag),testo); await loadBackups(); await pruneBackups(); return true }
+    try{ await scriviTesto(bkName(tag),testo); riordinaBackup(); return true }
     catch(e){ return false }
   });
 }
 /** Copia dei dati di adesso. Il testo si prepara SUBITO, non dentro la coda: chi chiama
  *  sta per cancellare qualcosa, e un attimo dopo si salverebbe la plancia già vuota. */
 const makeBackup=tag=>dir?salvaBackup(tag||'auto',pacchetto(Date.now())):Promise.resolve(false);
+/** Nome fisso per giornata: per sapere se la copia di oggi c'è già basta cercare quel file. */
 async function backupDelGiorno(testo){
-  await loadBackups();
-  const d=new Date(), oggi=`${BKPRE}${d.getFullYear()}${due2(d.getMonth()+1)}${due2(d.getDate())}-`;
-  if(!backups.some(n=>n.startsWith(oggi)&&/_giornaliero\.json$/.test(n)))await salvaBackup('giornaliero',testo);
+  const d=new Date(), nome=`${BKPRE}${d.getFullYear()}${due2(d.getMonth()+1)}${due2(d.getDate())}-0000_giornaliero.json`;
+  try{ await risp(dir.getFileHandle(nome),'cercavo la copia di oggi'); return }
+  catch(e){ if(e===SUPERATA||e.muta)throw e; if(e.name!=='NotFoundError')return }
+  try{ await scriviTesto(nome,testo); riordinaBackup() }catch(e){ if(e===SUPERATA||e.muta)throw e }
 }
+/** Elenco e pulizia delle copie: in disparte, senza far aspettare il salvataggio. */
+function riordinaBackup(){ loadBackups().then(pruneBackups).then(aggiornaScheda).catch(()=>{}) }
 async function loadBackups(){
   const l=[];
   if(dir)try{ l.push(...(await elenco()).filter(n=>/^backup_\d{8}-\d+_[a-z]+\.json$/.test(n))) }catch(e){ if(e===SUPERATA)return backups }
   return backups=l.sort().reverse();              // il nome contiene la data: ordina da solo
 }
 async function pruneBackups(){
-  for(const n of backups.slice(BKMAX)){ try{ await risp(dir.removeEntry(n)) }catch(e){ if(e===SUPERATA)return } }
+  for(const n of backups.slice(BKMAX)){ try{ await risp(dir.removeEntry(n),'toglievo una copia vecchia') }catch(e){ if(e===SUPERATA)return } }
   backups=backups.slice(0,BKMAX);
 }
 async function restoreBackup(name){
@@ -1046,7 +1080,9 @@ function avvisoSync(){
       +b(vuota(S)?'Carica l\'ultimo salvataggio':`Crea il file da questo PC (${S.rows.length} job)`,'creaFile()',BASE.f?'':'primary');
   }else if(stato==='errore'){
     msg='⚠ <b>Cartella condivisa:</b> '+esc(errore)+'.'+(pending?' Le modifiche sono salvate solo su questo PC.':'');
-    azioni=b('Riprova','folderGrant()','primary');
+    azioni=b('Riprova','folderGrant()','primary')+b('Prova la cartella','provaCartella()');
+  }else if(lento){
+    grave=false; msg=`⏳ <b>La cartella è lenta.</b> Sto ancora aspettando: ${esc(lento)}…`;
   }else if(letto&&iso(letto)!==iso(new Date())){
     grave=false; msg=`⏱ Dati caricati il <b>${quando(letto)}</b>.`; azioni=b('Aggiorna','folderGrant()','primary');
   }
@@ -1084,7 +1120,8 @@ function schedaCartella(){
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
       <button class="btn ${scelta?'':'primary'}" onclick="folderLink()">📁 ${scelta?'Cambia cartella':'Scegli cartella condivisa'}</button>
       ${dir?`<button class="btn primary" onclick="folderGrant()">⟲ Sincronizza ora</button>
-      <button class="btn" onclick="caricaCartella()">⭳ Carica dalla cartella</button>`:''}
+      <button class="btn" onclick="caricaCartella()">⭳ Carica dalla cartella</button>
+      <button class="btn" onclick="provaCartella()" title="Controlla ogni passaggio e dice dove si ferma">🩺 Prova la cartella</button>`:''}
     </div>
     ${dir?`<details class="cfgDet" ${bkAperti?'open':''} ontoggle="bkAperti=this.open"><summary>Copie automatiche (${backups.length})</summary>
       <p>Ogni giorno, prima della prima modifica, viene copiato il file com'era. Restano le ultime ${BKMAX}.
