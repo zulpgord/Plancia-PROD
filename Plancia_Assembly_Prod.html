@@ -714,7 +714,7 @@ const FSOK=()=>typeof window!=='undefined'&&!!window.showDirectoryPicker;
    file di una postazione e lo fonderebbero, o lo cancellerebbero ricostruendo la cartella. */
 const FILE='ASSEMBLY_dati.json';
 /* Da aumentare a ogni consegna: dice a colpo d'occhio quale copia è aperta su un PC. */
-const VERSIONE='31';
+const VERSIONE='32';
 const DEVKEY='planciaDevice', BASEKEY='planciaBase', RW={mode:'readwrite'};
 /* Dove salva questo PC, come in LEAN-Warlock: 'browser', 'main' (cartella condivisa) o 'own'
    (cartella propria). Le due cartelle si ricordano separate: per passare dall'una all'altra
@@ -977,7 +977,10 @@ async function folderRestore(){
 }
 function humanErr(e){
   const m=String((e&&e.message)||e), n=(e&&e.name)||'';
-  if(/underlying filesystem|NoModificationAllowed|NotReadable/i.test(n+m)) return 'il file è bloccato, aperto da un altro programma o non ancora scaricato da OneDrive';
+  /* Lo stesso errore arriva sia se il PC non ha il permesso di scrittura sulla cartella sia se
+     il file è aperto altrove: la prima causa è quella trovata sul campo, quindi va detta per prima. */
+  if(/underlying filesystem|NoModificationAllowed/i.test(n+m)) return 'non riesco a scrivere nella cartella: probabilmente questo PC non ha il permesso di modifica (chiedi all\'IT), oppure il file è aperto da un altro programma';
+  if(/NotReadable/i.test(n+m)) return 'il file è bloccato, aperto da un altro programma o non ancora scaricato da OneDrive';
   if(/NotAllowed|not allowed|permission/i.test(n+m)) return 'manca il permesso di scrittura sulla cartella';
   if(/NotFound|Abort|network/i.test(n+m)) return 'cartella non raggiungibile';
   return m;
